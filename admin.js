@@ -532,6 +532,7 @@ function printOrderQRCode() {
             <h1>${restaurantName}</h1>
             <h2>Order #${orderId}</h2>
             <img src="${qrImage}" alt="Order QR Code">
+            <p>Order Confirmed</p>
             <p>Scan to view the order receipt.</p>
 
             <script>
