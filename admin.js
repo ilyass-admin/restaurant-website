@@ -4,6 +4,7 @@
    RESTAURANT ADMIN DASHBOARD
    SUPABASE CONNECTED VERSION
    ORDER QR CODE MANAGEMENT
+   ACCOUNT SETTINGS
 ========================================= */
 
 /* STORAGE */
@@ -181,6 +182,178 @@ function updateSidebarName() {
 
     if (name) {
         name.textContent = settings.name || "RESTAURANT";
+    }
+}
+
+/* =========================================
+   ACCOUNT SETTINGS
+========================================= */
+
+/* DISPLAY CURRENT EMAIL */
+
+function loadAccountSettings() {
+    const emailInput = getElement("account-current-email");
+
+    if (emailInput) {
+        emailInput.value = currentUser?.email || "";
+    }
+}
+
+/* CHANGE EMAIL */
+
+async function handleChangeEmail(event) {
+    event.preventDefault();
+
+    const form = getElement("change-email-form");
+
+    const newEmail = getElement("account-new-email")?.value
+        .trim()
+        .toLowerCase();
+
+    const password = getElement("account-email-password")?.value;
+
+    const button = form?.querySelector("button[type='submit']");
+
+    if (!currentUser?.email || !newEmail || !password) {
+        showToast("Please complete all email fields.");
+        return;
+    }
+
+    if (newEmail === currentUser.email.toLowerCase()) {
+        showToast("New email is the same as your current email.");
+        return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+        showToast("Please enter a valid email address.");
+        return;
+    }
+
+    if (button) button.disabled = true;
+
+    try {
+        const { error: verifyError } =
+            await supabaseClient.auth.signInWithPassword({
+                email: currentUser.email,
+                password
+            });
+
+        if (verifyError) {
+            showToast("Current password is incorrect.");
+            return;
+        }
+
+        const { data, error } =
+            await supabaseClient.auth.updateUser({
+                email: newEmail
+            });
+
+        if (error) {
+            console.error("Email update error:", error);
+            showToast("Could not update email: " + error.message);
+            return;
+        }
+
+        if (data?.user) {
+            currentUser = data.user;
+        }
+
+        form.reset();
+        loadAccountSettings();
+
+        showToast(
+            "Email update requested. Check your inbox to confirm the change."
+        );
+
+    } catch (error) {
+        console.error("Email update error:", error);
+        showToast("Could not update email.");
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
+/* CHANGE PASSWORD */
+
+async function handleChangePassword(event) {
+    event.preventDefault();
+
+    const form = getElement("change-password-form");
+
+    const currentPassword =
+        getElement("account-password-current")?.value;
+
+    const newPassword =
+        getElement("account-password-new")?.value;
+
+    const confirmPassword =
+        getElement("account-password-confirm")?.value;
+
+    const button = form?.querySelector("button[type='submit']");
+
+    if (
+        !currentUser?.email ||
+        !currentPassword ||
+        !newPassword ||
+        !confirmPassword
+    ) {
+        showToast("Please complete all password fields.");
+        return;
+    }
+
+    if (newPassword.length < 8) {
+        showToast("New password must contain at least 8 characters.");
+        return;
+    }
+
+    if (newPassword !== confirmPassword) {
+        showToast("New passwords do not match.");
+        return;
+    }
+
+    if (newPassword === currentPassword) {
+        showToast("New password must be different.");
+        return;
+    }
+
+    if (button) button.disabled = true;
+
+    try {
+        const { error: verifyError } =
+            await supabaseClient.auth.signInWithPassword({
+                email: currentUser.email,
+                password: currentPassword
+            });
+
+        if (verifyError) {
+            showToast("Current password is incorrect.");
+            return;
+        }
+
+        const { data, error } =
+            await supabaseClient.auth.updateUser({
+                password: newPassword
+            });
+
+        if (error) {
+            console.error("Password update error:", error);
+            showToast("Could not update password: " + error.message);
+            return;
+        }
+
+        if (data?.user) {
+            currentUser = data.user;
+        }
+
+        form.reset();
+
+        showToast("Password updated successfully.");
+
+    } catch (error) {
+        console.error("Password update error:", error);
+        showToast("Could not update password.");
+    } finally {
+        if (button) button.disabled = false;
     }
 }
 
@@ -963,6 +1136,7 @@ function showOrderDetails(orderId) {
 
     modal.classList.add("active");
 }
+
 /* =========================================
    WALK-IN ORDER
 ========================================= */
@@ -1199,6 +1373,7 @@ async function createWalkInOrder(modal) {
         }
     }
 }
+
 /* INITIALIZATION */
 
 async function initializeAdmin() {
@@ -1207,6 +1382,7 @@ async function initializeAdmin() {
     applySettingsToForm();
     updateSidebarName();
     updateStoreLink();
+    loadAccountSettings();
 
     const loaded = await loadProductsFromSupabase();
 
@@ -1850,7 +2026,8 @@ function refreshAdmin() {
 /* EVENTS */
 
 function setupAdminEvents() {
-/* WALK-IN ORDER BUTTON */
+
+    /* WALK-IN ORDER BUTTON */
 
     const ordersSection = getElement("orders-section");
 
@@ -1876,6 +2053,7 @@ function setupAdminEvents() {
 
         ordersSection.prepend(walkInButton);
     }
+
     /* ORDER STATUS */
 
     getElement("orders-table-body")?.addEventListener("change", event => {
@@ -1978,6 +2156,18 @@ function setupAdminEvents() {
     getElement("settings-form")?.addEventListener(
         "submit",
         handleSettingsSubmit
+    );
+
+    /* ACCOUNT SETTINGS FORMS */
+
+    getElement("change-email-form")?.addEventListener(
+        "submit",
+        handleChangeEmail
+    );
+
+    getElement("change-password-form")?.addEventListener(
+        "submit",
+        handleChangePassword
     );
 
     /* STORE LINK */
@@ -2089,6 +2279,8 @@ async function startAdmin() {
 
     async function openDashboard(user) {
         currentUser = user;
+
+        loadAccountSettings();
 
         const { data, error } = await supabaseClient
             .from("restaurants")
