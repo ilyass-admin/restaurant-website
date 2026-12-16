@@ -1348,3 +1348,77 @@ select:focus-visible {
     margin-bottom: 35px;
     box-shadow: 0 12px 35px rgba(80, 60, 30, 0.06);
 }
+/* =========================================
+   MAISON - PREMIUM RESTAURANT REDESIGN
+   HEADER & HERO
+========================================= */
+
+.site-header {
+    background: rgba(25, 17, 12, 0.97);
+    border-bottom: 1px solid rgba(212, 166, 86, 0.25);
+    color: #fff;
+}
+
+.site-header a {
+    transition: color 0.3s ease;
+}
+
+.site-header a:hover {
+    color: #e5ae50;
+}
+
+.hero-section {
+    position: relative;
+    overflow: hidden;
+    background:
+        linear-gradient(
+            90deg,
+            rgba(20, 13, 9, 0.96) 0%,
+            rgba(20, 13, 9, 0.78) 45%,
+            rgba(20, 13, 9, 0.12) 100%
+        ),
+        #21150e;
+    color: #fff;
+    min-height: 570px;
+}
+
+#hero-title {
+    color: #fff;
+    font-family: Georgia, serif;
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -1px;
+}
+
+#hero-description {
+    color: #e8ded2;
+    line-height: 1.8;
+}
+
+#hero-eyebrow {
+    color: #e5ae50;
+}
+
+#explore-menu {
+    background: linear-gradient(135deg, #f0c16d, #c18a35);
+    color: #21150e;
+    border-radius: 40px;
+    font-weight: 700;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+#explore-menu:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(229, 174, 80, 0.3);
+}
+
+@media (max-width: 700px) {
+    .hero-section {
+        min-height: 480px;
+        background-position: center;
+    }
+
+    #hero-title {
+        font-size: clamp(32px, 9vw, 48px);
+    }
+}
