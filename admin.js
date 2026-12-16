@@ -3,6 +3,7 @@
 /* =========================================
    RESTAURANT ADMIN DASHBOARD
    SUPABASE CONNECTED VERSION
+   ORDER QR CODE MANAGEMENT
 ========================================= */
 
 /* STORAGE */
@@ -10,6 +11,7 @@
 const PRODUCTS_KEY = "restaurantProducts";
 const SETTINGS_KEY = "restaurantSettings";
 const SLUG_KEY = "restaurantSlug";
+
 /* DEFAULT SETTINGS */
 
 const defaultSettings = {
@@ -41,51 +43,11 @@ let currentUser = null;
 let currentRestaurantId = null;
 let currentRestaurantSlug = "";
 
-function createStoreLink(slug) {
-    if (!slug) return "";
+let orders = [];
+let orderItems = [];
 
-    const url = new URL("index.html", window.location.href);
-    url.searchParams.set("restaurant", slug);
-
-    return url.href;
-}
-
-function updateStoreLink() {
-    const slugInput = getElement("setting-slug");
-    const linkInput = getElement("setting-store-link");
-
-    if (slugInput) {
-        slugInput.value = currentRestaurantSlug;
-    }
-
-    if (linkInput) {
-        linkInput.value = createStoreLink(currentRestaurantSlug);
-    }
-
-    const headerLink = getElement("header-store-link");
-
-    if (headerLink) {
-        headerLink.href = createStoreLink(currentRestaurantSlug);
-    }
-
-    const sidebarLink = getElement("sidebar-store-link");
-
-    if (sidebarLink) {
-        sidebarLink.href = createStoreLink(currentRestaurantSlug);
-    }
-
-    console.log("VIEW STORE LINK:", headerLink?.href);
-}
-
-function normalizeSlug(value) {
-    return String(value || "")
-        .trim()
-        .toLowerCase()
-        .replace(/\s+/g, "-")
-        .replace(/[^a-z0-9-]/g, "")
-        .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "");
-}
+let currentQRCodeOrder = null;
+let qrLibraryPromise = null;
 
 /* HELPERS */
 
@@ -129,6 +91,54 @@ function saveStorage(key, value) {
         showToast("Could not save data.");
         return false;
     }
+}
+
+function normalizeSlug(value) {
+    return String(value || "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .replace(/[^a-z0-9-]/g, "")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "");
+}
+
+/* STORE LINKS */
+
+function createStoreLink(slug) {
+    if (!slug) return "";
+
+    const url = new URL("index.html", window.location.href);
+    url.searchParams.set("restaurant", slug);
+
+    return url.href;
+}
+
+function updateStoreLink() {
+    const slugInput = getElement("setting-slug");
+    const linkInput = getElement("setting-store-link");
+
+    if (slugInput) {
+        slugInput.value = currentRestaurantSlug;
+    }
+
+    if (linkInput) {
+        linkInput.value = createStoreLink(currentRestaurantSlug);
+    }
+
+    const headerLink = getElement("header-store-link");
+
+    if (headerLink) {
+        headerLink.href = createStoreLink(currentRestaurantSlug);
+    }
+
+    const sidebarLink = getElement("sidebar-store-link");
+
+    if (sidebarLink) {
+        sidebarLink.href = createStoreLink(currentRestaurantSlug);
+    }
+
+    console.log("VIEW STORE LINK:", headerLink?.href);
 }
 
 /* TOAST */
@@ -187,6 +197,7 @@ async function loadLocalSettings() {
         console.error("Settings load error:", error);
 
         const savedSettings = readStorage(SETTINGS_KEY, {});
+
         settings = {
             ...defaultSettings,
             ...(savedSettings && typeof savedSettings === "object"
@@ -194,12 +205,16 @@ async function loadLocalSettings() {
                 ? savedSettings
                 : {})
         };
-currentRestaurantSlug = readStorage(SLUG_KEY, "");
+
+        currentRestaurantSlug = readStorage(SLUG_KEY, "");
         return;
     }
-currentRestaurantSlug = data.slug || "";
-saveStorage(SLUG_KEY, currentRestaurantSlug);
-console.log("ADMIN RESTAURANT SLUG:", currentRestaurantSlug);
+
+    currentRestaurantSlug = data.slug || "";
+    saveStorage(SLUG_KEY, currentRestaurantSlug);
+
+    console.log("ADMIN RESTAURANT SLUG:", currentRestaurantSlug);
+
     settings = {
         ...defaultSettings,
         name: data.name || defaultSettings.name,
@@ -271,12 +286,270 @@ async function loadProductsFromSupabase() {
 
     return true;
 }
+
+/* =========================================
+   QR CODE FOR ORDERS
+========================================= */
+
+/* LOAD QR LIBRARY */
+
+function loadAdminQRCodeLibrary() {
+    if (window.QRCode) {
+        return Promise.resolve(true);
+    }
+
+    if (qrLibraryPromise) {
+        return qrLibraryPromise;
+    }
+
+    qrLibraryPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+
+        script.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+        script.async = true;
+
+        script.onload = () => {
+            if (window.QRCode) {
+                resolve(true);
+            } else {
+                reject(new Error("QR Code library could not initialize."));
+            }
+        };
+
+        script.onerror = () => {
+            qrLibraryPromise = null;
+            reject(new Error("Could not load QR Code library."));
+        };
+
+        document.head.appendChild(script);
+    });
+
+    return qrLibraryPromise;
+}
+
+/* CREATE ORDER RECEIPT URL */
+
+function createAdminReceiptURL(order) {
+    if (!order || !order.tracking_token || !currentRestaurantSlug) {
+        return "";
+    }
+
+    const url = new URL("index.html", window.location.origin);
+
+    url.searchParams.set("restaurant", currentRestaurantSlug);
+    url.searchParams.set("receipt", order.tracking_token);
+
+    return url.href;
+}
+
+/* OPEN ORDER QR MODAL */
+
+async function openOrderQRCode(orderId) {
+    const order = orders.find(item =>
+        String(item.id) === String(orderId)
+    );
+
+    if (!order) {
+        showToast("Order not found.");
+        return;
+    }
+
+    if (!order.tracking_token) {
+        showToast("QR unavailable: this order has no tracking token.");
+        return;
+    }
+
+    const modal = getElement("order-qr-modal");
+    const container = getElement("order-qr-code");
+    const orderLabel = getElement("order-qr-order-id");
+    const printButton = getElement("print-order-qr");
+
+    if (!modal || !container) {
+        showToast("QR window is not available. Check admin.html.");
+        return;
+    }
+
+    const receiptURL = createAdminReceiptURL(order);
+
+    if (!receiptURL) {
+        showToast("Could not create the order receipt link.");
+        return;
+    }
+
+    currentQRCodeOrder = order;
+
+    container.innerHTML = "";
+
+    if (orderLabel) {
+        orderLabel.textContent = `Order #${order.id}`;
+    }
+
+    if (printButton) {
+        printButton.disabled = true;
+    }
+
+    modal.classList.add("active");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+
+    try {
+        await loadAdminQRCodeLibrary();
+
+        new QRCode(container, {
+            text: receiptURL,
+            width: 240,
+            height: 240,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.H
+        });
+
+        if (printButton) {
+            printButton.disabled = false;
+        }
+
+    } catch (error) {
+        console.error("Order QR error:", error);
+
+        container.innerHTML = `
+            <p class="qr-error">
+                Could not generate QR Code. Please try again.
+            </p>
+        `;
+
+        showToast("Could not generate QR Code.");
+    }
+}
+
+/* CLOSE QR MODAL */
+
+function closeOrderQRCode() {
+    const modal = getElement("order-qr-modal");
+
+    if (!modal) return;
+
+    modal.classList.remove("active");
+    modal.setAttribute("aria-hidden", "true");
+
+    document.body.style.overflow = "";
+
+    currentQRCodeOrder = null;
+}
+
+/* PRINT ORDER QR */
+
+function printOrderQRCode() {
+    if (!currentQRCodeOrder) {
+        showToast("No order selected.");
+        return;
+    }
+
+    const container = getElement("order-qr-code");
+
+    if (!container) {
+        showToast("QR Code not found.");
+        return;
+    }
+
+    const canvas = container.querySelector("canvas");
+    const image = container.querySelector("img");
+
+    let qrImage = "";
+
+    if (canvas) {
+        qrImage = canvas.toDataURL("image/png");
+    } else if (image) {
+        qrImage = image.src;
+    }
+
+    if (!qrImage) {
+        showToast("QR Code is not ready for printing.");
+        return;
+    }
+
+    const printWindow = window.open("", "_blank", "width=500,height=650");
+
+    if (!printWindow) {
+        showToast("Please allow pop-ups to print the QR Code.");
+        return;
+    }
+
+    const orderId = escapeHTML(currentQRCodeOrder.id);
+    const restaurantName = escapeHTML(settings.name || "RESTAURANT");
+
+    printWindow.document.open();
+
+    printWindow.document.write(`
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Order QR Code</title>
+            <style>
+                * {
+                    box-sizing: border-box;
+                }
+
+                body {
+                    margin: 0;
+                    padding: 35px 20px;
+                    font-family: Arial, sans-serif;
+                    text-align: center;
+                    color: #222;
+                }
+
+                h1 {
+                    font-size: 22px;
+                    margin-bottom: 8px;
+                }
+
+                h2 {
+                    font-size: 17px;
+                    margin: 12px 0;
+                }
+
+                img {
+                    display: block;
+                    width: 240px;
+                    height: 240px;
+                    margin: 25px auto;
+                }
+
+                p {
+                    font-size: 13px;
+                    color: #666;
+                }
+
+                @media print {
+                    body {
+                        padding: 10px;
+                    }
+                }
+            </style>
+        </head>
+        <body>
+            <h1>${restaurantName}</h1>
+            <h2>Order #${orderId}</h2>
+            <img src="${qrImage}" alt="Order QR Code">
+            <p>Scan to view the order receipt.</p>
+
+            <script>
+                window.onload = function() {
+                    window.print();
+                };
+            <\/script>
+        </body>
+        </html>
+    `);
+
+    printWindow.document.close();
+}
+
 /* =========================================
    ORDERS MANAGEMENT
 ========================================= */
 
-let orders = [];
-let orderItems = [];
 function getOrderDateKey(value) {
     if (!value) return "";
 
@@ -292,8 +565,8 @@ function getOrderDateKey(value) {
 
     return `${get("year")}-${get("month")}-${get("day")}`;
 }
-function formatOrderDateTime(value) {
 
+function formatOrderDateTime(value) {
     if (!value) {
         return { date: "-", time: "-" };
     }
@@ -320,6 +593,9 @@ function formatOrderDateTime(value) {
         })
     };
 }
+
+/* RENDER ORDERS TABLE */
+
 function renderOrdersTable(targetId, orderList, allItems) {
     const tbody = getElement(targetId);
 
@@ -328,7 +604,7 @@ function renderOrdersTable(targetId, orderList, allItems) {
     if (orderList.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="10" class="empty-table">
+                <td colspan="11" class="empty-table">
                     No orders found.
                 </td>
             </tr>
@@ -349,17 +625,27 @@ function renderOrdersTable(targetId, orderList, allItems) {
             ).join("<br>")
             : "No items";
 
+        const hasQR = Boolean(order.tracking_token);
+
         return `
             <tr>
                 <td>${dateTime.date}</td>
+
                 <td>${dateTime.time}</td>
+
                 <td>${escapeHTML(order.customer_name || "-")}</td>
+
                 <td>${escapeHTML(order.customer_phone || "-")}</td>
+
                 <td>${itemsHTML}</td>
+
                 <td>${formatPrice(order.total)}</td>
+
                 <td>
-                    <select class="order-status-select status-${(order.status || "New").toLowerCase()}"
-                        data-order-status="${escapeHTML(order.id)}">
+                    <select
+                        class="order-status-select status-${escapeHTML((order.status || "New").toLowerCase())}"
+                        data-order-status="${escapeHTML(order.id)}"
+                    >
                         <option value="New" ${order.status === "New" ? "selected" : ""}>New</option>
                         <option value="Preparing" ${order.status === "Preparing" ? "selected" : ""}>Preparing</option>
                         <option value="Ready" ${order.status === "Ready" ? "selected" : ""}>Ready</option>
@@ -367,24 +653,50 @@ function renderOrdersTable(targetId, orderList, allItems) {
                         <option value="Cancelled" ${order.status === "Cancelled" ? "selected" : ""}>Cancelled</option>
                     </select>
                 </td>
+
                 <td>
-                    <a class="order-whatsapp-btn"
+                    <a
+                        class="order-whatsapp-btn"
                         href="https://wa.me/${String(order.customer_phone || "").replace(/\D/g, "")}"
-                        target="_blank" rel="noopener noreferrer">
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
                         WhatsApp
                     </a>
                 </td>
+
                 <td>
-                    <button type="button" class="order-details-btn"
-                        data-order-details="${escapeHTML(order.id)}">
+                    <button
+                        type="button"
+                        class="order-details-btn"
+                        data-order-details="${escapeHTML(order.id)}"
+                    >
                         Details
                     </button>
                 </td>
+
+                <td>
+                    ${
+                        hasQR
+                            ? `
+                                <button
+                                    type="button"
+                                    class="order-qr-btn"
+                                    data-order-qr="${escapeHTML(order.id)}"
+                                >
+                                    View / Print QR
+                                </button>
+                            `
+                            : `<span class="qr-unavailable">Unavailable</span>`
+                    }
+                </td>
+
                 <td>
                     <button
                         type="button"
                         data-delete-order="${escapeHTML(order.id)}"
-                        style="background:#dc2626;color:white;border:0;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:bold;">
+                        style="background:#dc2626;color:white;border:0;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:bold;"
+                    >
                         DELETE
                     </button>
                 </td>
@@ -392,6 +704,9 @@ function renderOrdersTable(targetId, orderList, allItems) {
         `;
     }).join("");
 }
+
+/* RENDER ARCHIVE TABLE */
+
 function renderArchiveTable(archivedOrders, allItems) {
     const tbody = getElement("archive-table-body");
 
@@ -432,6 +747,9 @@ function renderArchiveTable(archivedOrders, allItems) {
         `;
     }).join("");
 }
+
+/* LOAD ORDERS */
+
 async function loadOrdersFromSupabase() {
     const tbody = getElement("orders-table-body");
 
@@ -439,7 +757,7 @@ async function loadOrdersFromSupabase() {
 
     tbody.innerHTML = `
         <tr>
-            <td colspan="7">Loading orders...</td>
+            <td colspan="11">Loading orders...</td>
         </tr>
     `;
 
@@ -454,7 +772,7 @@ async function loadOrdersFromSupabase() {
 
         tbody.innerHTML = `
             <tr>
-                <td colspan="7">Could not load orders.</td>
+                <td colspan="11">Could not load orders.</td>
             </tr>
         `;
         return;
@@ -463,13 +781,17 @@ async function loadOrdersFromSupabase() {
     orders = data || [];
 
     if (orders.length === 0) {
+        orderItems = [];
+
         tbody.innerHTML = `
             <tr>
-                <td colspan="7" class="empty-table">
+                <td colspan="11" class="empty-table">
                     No orders yet.
                 </td>
             </tr>
         `;
+
+        renderArchiveTable([], []);
         return;
     }
 
@@ -484,80 +806,25 @@ async function loadOrdersFromSupabase() {
         console.error("Order items loading error:", itemsError);
     }
 
-   orderItems = items || [];
-const allItems = orderItems;
-const todayKey = getOrderDateKey(new Date());
+    orderItems = items || [];
 
-const todayOrders = orders.filter(order =>
-    getOrderDateKey(order.created_at) === todayKey
-);
+    const allItems = orderItems;
+    const todayKey = getOrderDateKey(new Date());
 
-const archivedOrders = orders.filter(order =>
-    getOrderDateKey(order.created_at) < todayKey
-);
+    const todayOrders = orders.filter(order =>
+        getOrderDateKey(order.created_at) === todayKey
+    );
 
-renderOrdersTable("orders-table-body", todayOrders, allItems);
+    const archivedOrders = orders.filter(order =>
+        getOrderDateKey(order.created_at) < todayKey
+    );
 
-renderArchiveTable(archivedOrders, allItems);
-
-return;
-    tbody.innerHTML = orders.map(order => {
-        const dateTime = formatOrderDateTime(order.created_at);
-
-        const orderItems = allItems.filter(item =>
-            String(item.order_id) === String(order.id)
-        );
-
-        const itemsHTML = orderItems.length
-            ? orderItems.map(item =>
-                `${escapeHTML(item.product_name)} × ${Number(item.quantity) || 0}`
-            ).join("<br>")
-            : "No items";
-
-        return `
-            <tr>
-                <td>${dateTime.date}</td>
-                <td>${dateTime.time}</td>
-                <td>${escapeHTML(order.customer_name || "-")}</td>
-                <td>${escapeHTML(order.customer_phone || "-")}</td>
-                <td>${itemsHTML}</td>
-                <td>${formatPrice(order.total)}</td>
-                <td>
-                  <td>
-    <select
-        class="order-status-select status-${(order.status || "New").toLowerCase()}"
-        data-order-status="${escapeHTML(order.id)}"
-    >
-        <option value="New" ${order.status === "New" ? "selected" : ""}>New</option>
-        <option value="Preparing" ${order.status === "Preparing" ? "selected" : ""}>Preparing</option>
-        <option value="Ready" ${order.status === "Ready" ? "selected" : ""}>Ready</option>
-        <option value="Delivered" ${order.status === "Delivered" ? "selected" : ""}>Delivered</option>
-        <option value="Cancelled" ${order.status === "Cancelled" ? "selected" : ""}>Cancelled</option>
-    </select>
-</td>
-<td>
-    <a
-        href="https://wa.me/${String(order.customer_phone || "").replace(/\D/g, "")}"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="order-whatsapp-btn"
-    >
-        WhatsApp
-    </a>
-</td>
-<td>
-    <button
-        type="button"
-        class="order-details-btn"
-        data-order-details="${escapeHTML(order.id)}"
-    >
-        Details
-    </button>
-</td>
-            </tr>
-        `;
-    }).join("");
+    renderOrdersTable("orders-table-body", todayOrders, allItems);
+    renderArchiveTable(archivedOrders, allItems);
 }
+
+/* UPDATE ORDER STATUS */
+
 async function updateOrderStatus(orderId, newStatus) {
     const allowedStatuses = [
         "New",
@@ -568,14 +835,16 @@ async function updateOrderStatus(orderId, newStatus) {
     ];
 
     if (!allowedStatuses.includes(newStatus)) {
-        showToast("Invalid order status", "error");
+        showToast("Invalid order status");
         return;
     }
 
-    const order = orders.find(item => item.id === orderId);
+    const order = orders.find(item =>
+        String(item.id) === String(orderId)
+    );
 
     if (!order || !currentRestaurantId) {
-        showToast("Order not found", "error");
+        showToast("Order not found");
         return;
     }
 
@@ -587,7 +856,7 @@ async function updateOrderStatus(orderId, newStatus) {
 
     if (error) {
         console.error("Order status update error:", error);
-        showToast("Could not update order status", "error");
+        showToast("Could not update order status");
         await loadOrdersFromSupabase();
         return;
     }
@@ -595,6 +864,7 @@ async function updateOrderStatus(orderId, newStatus) {
     order.status = newStatus;
     showToast("Order status updated successfully");
 }
+
 /* DELETE ORDER */
 
 async function deleteOrder(orderId) {
@@ -638,13 +908,16 @@ async function deleteOrder(orderId) {
 
     await loadOrdersFromSupabase();
 }
+
 /* ORDER DETAILS */
 
 function showOrderDetails(orderId) {
-    const order = orders.find(item => item.id === orderId);
+    const order = orders.find(item =>
+        String(item.id) === String(orderId)
+    );
 
     if (!order) {
-        showToast("Order not found", "error");
+        showToast("Order not found");
         return;
     }
 
@@ -689,6 +962,7 @@ function showOrderDetails(orderId) {
 
     modal.classList.add("active");
 }
+
 /* INITIALIZATION */
 
 async function initializeAdmin() {
@@ -697,13 +971,14 @@ async function initializeAdmin() {
     applySettingsToForm();
     updateSidebarName();
     updateStoreLink();
+
     const loaded = await loadProductsFromSupabase();
 
-if (!loaded) return;
+    if (!loaded) return;
 
-await loadOrdersFromSupabase();
+    await loadOrdersFromSupabase();
 
-setupAdminEvents();
+    setupAdminEvents();
 
     console.log("Admin dashboard initialized successfully.");
 }
@@ -972,7 +1247,7 @@ function editProduct(id) {
     openProductModal(product);
 }
 
-/* CLOSE MODAL */
+/* CLOSE PRODUCT MODAL */
 
 function closeProductModal() {
     const modal = getElement("product-modal");
@@ -1254,7 +1529,9 @@ async function handleSettingsSubmit(event) {
         };
 
         currentRestaurantSlug = newSlug;
-saveStorage(SLUG_KEY, currentRestaurantSlug);
+
+        saveStorage(SLUG_KEY, currentRestaurantSlug);
+
         if (!saveSettings()) return;
 
         updateSidebarName();
@@ -1291,13 +1568,13 @@ function showSection(sectionName) {
 
     target.classList.add("active");
 
-   const titles = {
-    dashboard: "Dashboard",
-    products: "Products",
-    orders: "Orders",
-    archive: "Archive",
-    settings: "Store Settings"
-};
+    const titles = {
+        dashboard: "Dashboard",
+        products: "Products",
+        orders: "Orders",
+        archive: "Archive",
+        settings: "Store Settings"
+    };
 
     const pageTitle = getElement("page-title");
 
@@ -1338,11 +1615,14 @@ function refreshAdmin() {
 
 function setupAdminEvents() {
 
+    /* ORDER STATUS */
+
     getElement("orders-table-body")?.addEventListener("change", event => {
         const select = event.target.closest("[data-order-status]");
 
         if (select) {
-            select.className = `order-status-select status-${select.value.toLowerCase()}`;
+            select.className =
+                `order-status-select status-${select.value.toLowerCase()}`;
 
             updateOrderStatus(
                 select.dataset.orderStatus,
@@ -1351,26 +1631,50 @@ function setupAdminEvents() {
         }
     });
 
-    getElement("orders-table-body")?.addEventListener("click", event => {
-        const button = event.target.closest("[data-order-details]");
+    /* ORDER ACTIONS */
 
-        if (button) {
-            showOrderDetails(button.dataset.orderDetails);
+    getElement("orders-table-body")?.addEventListener("click", event => {
+        const detailsButton = event.target.closest("[data-order-details]");
+        const deleteButton = event.target.closest("[data-delete-order]");
+        const qrButton = event.target.closest("[data-order-qr]");
+
+        if (detailsButton) {
+            showOrderDetails(detailsButton.dataset.orderDetails);
+            return;
+        }
+
+        if (deleteButton) {
+            deleteOrder(deleteButton.dataset.deleteOrder);
+            return;
+        }
+
+        if (qrButton) {
+            openOrderQRCode(qrButton.dataset.orderQr);
         }
     });
 
-    // NEW DELETE ORDER LISTENER
-    getElement("orders-table-body")?.addEventListener("click", event => {
-        const button = event.target.closest("[data-delete-order]");
-
-        if (button) {
-            deleteOrder(button.dataset.deleteOrder);
-        }
-    });
-    // END DELETE ORDER LISTENER
+    /* ORDER DETAILS CLOSE */
 
     getElement("close-order-details")?.addEventListener("click", () => {
         getElement("order-details-modal")?.classList.remove("active");
+    });
+
+    /* ORDER QR ACTIONS */
+
+    getElement("close-order-qr")?.addEventListener(
+        "click",
+        closeOrderQRCode
+    );
+
+    getElement("print-order-qr")?.addEventListener(
+        "click",
+        printOrderQRCode
+    );
+
+    getElement("order-qr-modal")?.addEventListener("click", event => {
+        if (event.target.id === "order-qr-modal") {
+            closeOrderQRCode();
+        }
     });
 
     /* NAVIGATION */
@@ -1442,7 +1746,7 @@ function setupAdminEvents() {
         }
     });
 
-    /* CLOSE MODAL */
+    /* CLOSE PRODUCT MODAL */
 
     document.querySelectorAll("[data-close-product-modal]").forEach(button => {
         button.addEventListener("click", closeProductModal);
@@ -1457,7 +1761,6 @@ function setupAdminEvents() {
     /* PRODUCT ACTIONS */
 
     getElement("products-table-body")?.addEventListener("click", event => {
-
         const editButton = event.target.closest("[data-edit-product]");
         const deleteButton = event.target.closest("[data-delete-product]");
         const toggleButton = event.target.closest("[data-toggle-product]");
@@ -1487,12 +1790,15 @@ function setupAdminEvents() {
         renderProducts();
     });
 
-    /* ESCAPE */
+    /* ESCAPE KEY */
 
     document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
             closeProductModal();
+            closeOrderQRCode();
             closeSidebar();
+
+            getElement("order-details-modal")?.classList.remove("active");
         }
     });
 }
@@ -1614,32 +1920,34 @@ if (document.readyState === "loading") {
 } else {
     startAdmin();
 }
+
 /* LOGOUT */
 
-const logoutButton = document.getElementById("logout-button");
+document.getElementById("logout-button")?.addEventListener("click", async event => {
+    event.preventDefault();
 
-if (logoutButton) {
-    logoutButton.addEventListener("click", async () => {
+    const logoutButton = event.currentTarget;
 
-        logoutButton.disabled = true;
+    logoutButton.disabled = true;
 
-        try {
-            const { error } = await supabaseClient.auth.signOut();
+    try {
+        const { error } = await supabaseClient.auth.signOut();
 
-            if (error) {
-                throw error;
-            }
-
-            window.location.reload();
-
-        } catch (error) {
-            console.error("Logout error:", error);
-
-            document.getElementById("login-error").textContent =
-                "Logout failed. Please try again.";
-
-            logoutButton.disabled = false;
+        if (error) {
+            throw error;
         }
 
-    });
-}
+        window.location.reload();
+
+    } catch (error) {
+        console.error("Logout error:", error);
+
+        const loginError = getElement("login-error");
+
+        if (loginError) {
+            loginError.textContent = "Logout failed. Please try again.";
+        }
+
+        logoutButton.disabled = false;
+    }
+});
