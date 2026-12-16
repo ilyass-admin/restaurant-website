@@ -962,7 +962,242 @@ function showOrderDetails(orderId) {
 
     modal.classList.add("active");
 }
+/* =========================================
+   WALK-IN ORDER
+========================================= */
 
+function openWalkInOrder() {
+    if (!products.length) {
+        showToast("No products available.");
+        return;
+    }
+
+    const modal = document.createElement("div");
+    modal.id = "walkin-order-modal";
+
+    modal.style.cssText = `
+        position:fixed;
+        inset:0;
+        z-index:99999;
+        background:rgba(0,0,0,.7);
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        padding:15px;
+        overflow-y:auto;
+    `;
+
+    modal.innerHTML = `
+        <div style="
+            background:white;
+            color:#222;
+            width:100%;
+            max-width:550px;
+            max-height:90vh;
+            overflow-y:auto;
+            padding:24px;
+            border-radius:14px;
+        ">
+            <h2>Walk-in Order</h2>
+
+            <label>Customer name</label>
+            <input id="walkin-name" type="text" placeholder="Customer name">
+
+            <label>Customer phone</label>
+            <input id="walkin-phone" type="tel" placeholder="Phone number">
+
+            <label>Customer address</label>
+            <input id="walkin-address" type="text" placeholder="Address">
+
+            <hr>
+
+            <h3>Products</h3>
+
+            <div id="walkin-products">
+                ${products.filter(p => p.available).map(product => `
+                    <div style="
+                        display:flex;
+                        align-items:center;
+                        justify-content:space-between;
+                        gap:10px;
+                        padding:9px 0;
+                        border-bottom:1px solid #eee;
+                    ">
+                        <span>
+                            ${escapeHTML(product.name)}
+                            <br>
+                            <small>${formatPrice(product.price)}</small>
+                        </span>
+
+                        <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value="0"
+                            data-walkin-product="${escapeHTML(product.id)}"
+                            style="width:75px;padding:8px;"
+                        >
+                    </div>
+                `).join("")}
+            </div>
+
+            <label>Order notes</label>
+            <textarea id="walkin-notes"
+                placeholder="Optional notes"
+                style="width:100%;min-height:65px;"></textarea>
+
+            <h3 id="walkin-total">Total: ${formatPrice(0)}</h3>
+
+            <button id="walkin-submit"
+                type="button"
+                style="padding:12px 18px;background:#30251f;color:white;border:0;border-radius:7px;">
+                Create Order
+            </button>
+
+            <button id="walkin-close"
+                type="button"
+                style="padding:12px 18px;margin-left:8px;">
+                Cancel
+            </button>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const quantityInputs = modal.querySelectorAll("[data-walkin-product]");
+
+    function calculateTotal() {
+        let total = 0;
+
+        quantityInputs.forEach(input => {
+            const product = products.find(p =>
+                String(p.id) === input.dataset.walkinProduct
+            );
+
+            const quantity = Math.max(0, Math.floor(Number(input.value) || 0));
+
+            if (product) total += product.price * quantity;
+        });
+
+        getElement("walkin-total").textContent =
+            `Total: ${formatPrice(total)}`;
+
+        return total;
+    }
+
+    quantityInputs.forEach(input => {
+        input.addEventListener("input", calculateTotal);
+    });
+
+    getElement("walkin-close").addEventListener("click", () => {
+        modal.remove();
+    });
+
+    getElement("walkin-submit").addEventListener("click", async () => {
+        await createWalkInOrder(modal);
+    });
+}
+
+async function createWalkInOrder(modal) {
+    const name = getElement("walkin-name").value.trim();
+    const phone = getElement("walkin-phone").value.trim();
+    const address = getElement("walkin-address").value.trim();
+    const notes = getElement("walkin-notes").value.trim();
+
+    const selectedItems = [];
+
+    modal.querySelectorAll("[data-walkin-product]").forEach(input => {
+        const quantity = Math.max(0, Math.floor(Number(input.value) || 0));
+
+        if (quantity <= 0) return;
+
+        const product = products.find(p =>
+            String(p.id) === input.dataset.walkinProduct
+        );
+
+        if (!product || !product.available) return;
+
+        selectedItems.push({
+            product_name: product.name,
+            quantity,
+            unit_price: product.price
+        });
+    });
+
+    if (!name || !phone) {
+        showToast("Enter customer name and phone.");
+        return;
+    }
+
+    if (!selectedItems.length) {
+        showToast("Select at least one product.");
+        return;
+    }
+
+    if (!currentRestaurantId) {
+        showToast("Restaurant account not found.");
+        return;
+    }
+
+    const total = selectedItems.reduce((sum, item) =>
+        sum + item.quantity * item.unit_price, 0
+    );
+
+    const submitButton = getElement("walkin-submit");
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Saving...";
+
+    try {
+        const { data: order, error: orderError } = await supabaseClient
+            .from("orders")
+            .insert({
+                restaurant_id: currentRestaurantId,
+                customer_name: name,
+                customer_phone: phone,
+                customer_address: address,
+                total,
+                status: "New",
+                notes
+            })
+            .select()
+            .single();
+
+        if (orderError) throw orderError;
+
+        const itemsToInsert = selectedItems.map(item => ({
+            order_id: order.id,
+            product_name: item.product_name,
+            quantity: item.quantity,
+            unit_price: item.unit_price
+        }));
+
+        const { error: itemsError } = await supabaseClient
+            .from("order_items")
+            .insert(itemsToInsert);
+
+        if (itemsError) {
+            console.error("Walk-in items error:", itemsError);
+            showToast("Order created, but its products could not be saved: " + itemsError.message);
+            return;
+        }
+
+        modal.remove();
+
+        await loadOrdersFromSupabase();
+
+        showToast("Walk-in order created successfully.");
+
+    } catch (error) {
+        console.error("Walk-in order error:", error);
+        showToast("Could not create order: " + error.message);
+    } finally {
+        if (submitButton.isConnected) {
+            submitButton.disabled = false;
+            submitButton.textContent = "Create Order";
+        }
+    }
+}
 /* INITIALIZATION */
 
 async function initializeAdmin() {
