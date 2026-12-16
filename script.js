@@ -3,6 +3,7 @@
 /* =========================================
    RESTAURANT WEBSITE
    MULTI-RESTAURANT STOREFRONT
+   ORDER QR + PRIVATE RECEIPT
 ========================================= */
 
 /* MULTI-RESTAURANT */
@@ -11,19 +12,22 @@ const STORE_SLUG = (
     new URLSearchParams(window.location.search).get("restaurant") || ""
 ).trim().toLowerCase();
 
+const RECEIPT_TOKEN = (
+    new URLSearchParams(window.location.search).get("receipt") || ""
+).trim();
+
 let currentRestaurantId = null;
 let currentRestaurantSlug = STORE_SLUG;
+
 console.log("STORE DEBUG:", {
     url: window.location.href,
-    search: window.location.search,
     slug: STORE_SLUG,
-    currentSlug: currentRestaurantSlug
+    receiptMode: Boolean(RECEIPT_TOKEN)
 });
 
 /* STORAGE */
 
 const LANGUAGE_KEY = "restaurantLanguage";
-
 const storageSuffix = currentRestaurantSlug || "invalid";
 
 const PRODUCTS_KEY = `restaurantProducts_${storageSuffix}`;
@@ -55,8 +59,6 @@ const defaultSettings = {
     currencyPosition: "after",
     footerDescription: "Good food brings people together."
 };
-
-/* RESTAURANT SETTINGS FROM DATABASE */
 
 let restaurantSettingsFromDB = null;
 
@@ -377,10 +379,7 @@ function readStorage(key, fallback) {
         const saved = localStorage.getItem(key);
 
         if (saved === null) return fallback;
-
-        if (key === LANGUAGE_KEY) {
-            return saved;
-        }
+        if (key === LANGUAGE_KEY) return saved;
 
         return JSON.parse(saved);
 
@@ -394,7 +393,6 @@ function saveStorage(key, value) {
     try {
         localStorage.setItem(key, JSON.stringify(value));
         return true;
-
     } catch (error) {
         console.error("Storage save error:", error);
         return false;
@@ -447,9 +445,7 @@ async function loadRestaurantFromSupabase() {
             .eq("slug", currentRestaurantSlug)
             .maybeSingle();
 
-        if (error) {
-            throw error;
-        }
+        if (error) throw error;
 
         if (!data || !data.id) {
             console.error("Restaurant not found:", currentRestaurantSlug);
@@ -467,11 +463,9 @@ async function loadRestaurantFromSupabase() {
             data.currency_position || "after"
         ).toLowerCase();
 
-        if (["before", "left"].includes(currencyPosition)) {
-            currencyPosition = "before";
-        } else {
-            currencyPosition = "after";
-        }
+        currencyPosition = ["before", "left"].includes(currencyPosition)
+            ? "before"
+            : "after";
 
         restaurantSettingsFromDB = {
             name: data.name || defaultSettings.name,
@@ -494,7 +488,6 @@ async function loadRestaurantFromSupabase() {
         };
 
         console.log("Restaurant loaded:", currentRestaurantSlug);
-
         return true;
 
     } catch (error) {
@@ -513,11 +506,9 @@ function initializeData() {
     const savedSettings = readStorage(SETTINGS_KEY, {});
     const savedLanguage = readStorage(LANGUAGE_KEY, "en");
 
-    if (Array.isArray(savedProducts)) {
-        products = savedProducts;
-    } else {
-        products = defaultProducts.map(product => ({ ...product }));
-    }
+    products = Array.isArray(savedProducts)
+        ? savedProducts
+        : defaultProducts.map(product => ({ ...product }));
 
     products = products.filter(product => {
         return product
@@ -546,13 +537,8 @@ function initializeData() {
 /* LOAD PRODUCTS FROM SUPABASE */
 
 async function loadProductsFromSupabase() {
-    if (!currentRestaurantId) {
-        console.error("Restaurant ID is missing.");
-        return false;
-    }
-
-    if (typeof supabaseClient === "undefined") {
-        console.error("Supabase client is missing.");
+    if (!currentRestaurantId || typeof supabaseClient === "undefined") {
+        console.error("Restaurant or Supabase client is missing.");
         return false;
     }
 
@@ -567,10 +553,7 @@ async function loadProductsFromSupabase() {
             .eq("restaurant_id", currentRestaurantId)
             .order("created_at", { ascending: false });
 
-        if (error) {
-            throw error;
-        }
-
+        if (error) throw error;
         if (!Array.isArray(data)) {
             throw new Error("Invalid products response from Supabase.");
         }
@@ -586,8 +569,6 @@ async function loadProductsFromSupabase() {
             available: product.available !== false
         }));
 
-        /* UPDATE OLD CART IDS TO REAL SUPABASE UUIDS */
-
         cart = cart.map(cartItem => {
             const oldProduct = oldProducts.find(product => {
                 return String(product.id) === String(cartItem.id);
@@ -600,15 +581,10 @@ async function loadProductsFromSupabase() {
                     === String(oldProduct.name).trim().toLowerCase();
             });
 
-            if (!matchingProduct) return cartItem;
-
-            return {
-                ...cartItem,
-                id: matchingProduct.id
-            };
+            return matchingProduct
+                ? { ...cartItem, id: matchingProduct.id }
+                : cartItem;
         });
-
-        /* REMOVE CART ITEMS THAT NO LONGER EXIST */
 
         cart = cart.filter(cartItem => {
             return databaseProducts.some(product => {
@@ -626,7 +602,6 @@ async function loadProductsFromSupabase() {
         renderCart();
 
         console.log("Products loaded from Supabase:", products.length);
-
         return true;
 
     } catch (error) {
@@ -674,11 +649,9 @@ function formatPrice(price) {
 
     const currency = String(settings.currency || "MAD");
 
-    if (settings.currencyPosition === "before") {
-        return `${currency} ${formatted}`;
-    }
-
-    return `${formatted} ${currency}`;
+    return settings.currencyPosition === "before"
+        ? `${currency} ${formatted}`
+        : `${formatted} ${currency}`;
 }
 
 /* TOAST */
@@ -722,10 +695,7 @@ function applyStoreSettings() {
     }
 
     const announcement = getElement("announcement-text");
-
-    if (announcement) {
-        announcement.textContent = settings.announcement;
-    }
+    if (announcement) announcement.textContent = settings.announcement;
 
     const heroEyebrow = getElement("hero-eyebrow");
     const heroTitle = getElement("hero-title");
@@ -768,10 +738,7 @@ function applyStoreSettings() {
 
     if (whatsapp) {
         const number = String(settings.whatsapp).replace(/\D/g, "");
-
-        whatsapp.href = number
-            ? `https://wa.me/${number}`
-            : "#";
+        whatsapp.href = number ? `https://wa.me/${number}` : "#";
     }
 
     if (footerDescription) {
@@ -787,21 +754,14 @@ function applyLanguage() {
         currentLanguage === "ar" ? "rtl" : "ltr";
 
     const selector = getElement("language-selector");
-
-    if (selector) {
-        selector.value = currentLanguage;
-    }
+    if (selector) selector.value = currentLanguage;
 
     document.querySelectorAll("[data-i18n]").forEach(element => {
-        const key = element.dataset.i18n;
-        element.textContent = getText(key);
+        element.textContent = getText(element.dataset.i18n);
     });
 
     const search = getElement("product-search");
-
-    if (search) {
-        search.placeholder = getText("search");
-    }
+    if (search) search.placeholder = getText("search");
 
     renderCategories();
     renderProducts();
@@ -837,7 +797,6 @@ function getCategories() {
 
 function renderCategories() {
     const container = getElement("category-list");
-
     if (!container) return;
 
     const categories = getCategories();
@@ -891,9 +850,7 @@ function renderProducts() {
             product.description
         ].join(" ").toLowerCase();
 
-        const matchesSearch = searchableText.includes(searchTerm);
-
-        return matchesCategory && matchesSearch;
+        return matchesCategory && searchableText.includes(searchTerm);
     });
 
     if (visibleProducts.length === 0) {
@@ -907,15 +864,11 @@ function renderProducts() {
         return;
     }
 
-    if (emptyMessage) {
-        emptyMessage.hidden = true;
-    }
+    if (emptyMessage) emptyMessage.hidden = true;
 
     container.innerHTML = visibleProducts.map(product => `
         <article class="product-card">
-
             <div class="product-image-wrapper">
-
                 ${product.badge ? `
                     <span class="product-badge">
                         ${escapeHTML(
@@ -933,11 +886,9 @@ function renderProducts() {
                     loading="lazy"
                     onerror="this.onerror=null;this.src='https://placehold.co/600x400?text=Food';"
                 >
-
             </div>
 
             <div class="product-info">
-
                 <span class="product-category">
                     ${escapeHTML(getCategoryLabel(product.category))}
                 </span>
@@ -949,13 +900,11 @@ function renderProducts() {
                 </p>
 
                 <div class="product-bottom">
-
                     <strong class="product-price">
                         ${formatPrice(product.price)}
                     </strong>
 
                     <div class="product-actions">
-
                         <button
                             type="button"
                             class="view-product"
@@ -969,13 +918,9 @@ function renderProducts() {
                             data-add-product="${escapeHTML(product.id)}">
                             ${escapeHTML(getText("add-to-cart"))}
                         </button>
-
                     </div>
-
                 </div>
-
             </div>
-
         </article>
     `).join("");
 }
@@ -1011,9 +956,7 @@ function getCartItems() {
     return cart.map(item => {
         const product = getProductById(item.id);
 
-        if (!product || product.available === false) {
-            return null;
-        }
+        if (!product || product.available === false) return null;
 
         return {
             ...product,
@@ -1043,13 +986,8 @@ function renderCart() {
     const total = getElement("cart-total");
     const checkoutButton = getElement("checkout-button");
 
-    if (count) {
-        count.textContent = getCartQuantity();
-    }
-
-    if (total) {
-        total.textContent = formatPrice(getCartTotal());
-    }
+    if (count) count.textContent = getCartQuantity();
+    if (total) total.textContent = formatPrice(getCartTotal());
 
     if (checkoutButton) {
         checkoutButton.disabled = getCartItems().length === 0;
@@ -1065,13 +1003,11 @@ function renderCart() {
                 ${escapeHTML(getText("empty-cart"))}
             </p>
         `;
-
         return;
     }
 
     container.innerHTML = items.map(item => `
         <div class="cart-item">
-
             <img
                 src="${escapeHTML(item.image || "")}"
                 alt="${escapeHTML(item.name)}"
@@ -1079,41 +1015,29 @@ function renderCart() {
             >
 
             <div class="cart-item-info">
-
                 <h4>${escapeHTML(item.name)}</h4>
-
                 <p>${formatPrice(item.subtotal)}</p>
 
                 <div class="quantity-controls">
-
                     <button
                         type="button"
                         data-decrease="${escapeHTML(item.id)}"
-                        aria-label="Decrease quantity">
-                        −
-                    </button>
+                        aria-label="Decrease quantity">−</button>
 
                     <span>${item.quantity}</span>
 
                     <button
                         type="button"
                         data-increase="${escapeHTML(item.id)}"
-                        aria-label="Increase quantity">
-                        +
-                    </button>
-
+                        aria-label="Increase quantity">+</button>
                 </div>
-
             </div>
 
             <button
                 type="button"
                 class="remove-item"
                 data-remove="${escapeHTML(item.id)}"
-                aria-label="Remove item">
-                ×
-            </button>
-
+                aria-label="Remove item">×</button>
         </div>
     `).join("");
 }
@@ -1122,7 +1046,6 @@ function renderCart() {
 
 function changeQuantity(id, amount) {
     const item = cart.find(entry => entry.id === String(id));
-
     if (!item) return;
 
     item.quantity += amount;
@@ -1136,14 +1059,12 @@ function changeQuantity(id, amount) {
 
 function removeCartItem(id) {
     cart = cart.filter(item => item.id !== String(id));
-
     saveCart();
     showToast(getText("removed"));
 }
 
 function clearCart() {
     cart = [];
-
     saveCart();
     showToast(getText("cleared"));
 }
@@ -1158,7 +1079,6 @@ function openCart() {
 
     drawer.classList.add("active");
     overlay.classList.add("active");
-
     drawer.setAttribute("aria-hidden", "false");
 
     document.body.classList.add("no-scroll");
@@ -1172,7 +1092,6 @@ function closeCart() {
 
     drawer.classList.remove("active");
     overlay.classList.remove("active");
-
     drawer.setAttribute("aria-hidden", "true");
 
     const anotherModalOpen = document.querySelector(
@@ -1188,7 +1107,6 @@ function closeCart() {
 
 function openModal(id) {
     const modal = getElement(id);
-
     if (!modal) return;
 
     modal.classList.add("active");
@@ -1199,7 +1117,6 @@ function openModal(id) {
 
 function closeModal(id) {
     const modal = getElement(id);
-
     if (!modal) return;
 
     modal.classList.remove("active");
@@ -1221,7 +1138,6 @@ function closeAllModals() {
     });
 
     closeCart();
-
     document.body.classList.remove("no-scroll");
 }
 
@@ -1229,7 +1145,6 @@ function closeAllModals() {
 
 function viewProduct(id) {
     const product = getProductById(id);
-
     if (!product) return;
 
     selectedProductId = String(id);
@@ -1246,18 +1161,9 @@ function viewProduct(id) {
     }
 
     if (name) name.textContent = product.name;
-
-    if (description) {
-        description.textContent = product.description || "";
-    }
-
-    if (price) {
-        price.textContent = formatPrice(product.price);
-    }
-
-    if (category) {
-        category.textContent = getCategoryLabel(product.category);
-    }
+    if (description) description.textContent = product.description || "";
+    if (price) price.textContent = formatPrice(product.price);
+    if (category) category.textContent = getCategoryLabel(product.category);
 
     openModal("product-modal");
 }
@@ -1273,10 +1179,7 @@ function openCheckout() {
     closeCart();
 
     const total = getElement("checkout-total");
-
-    if (total) {
-        total.textContent = formatPrice(getCartTotal());
-    }
+    if (total) total.textContent = formatPrice(getCartTotal());
 
     openModal("checkout-modal");
 }
@@ -1297,7 +1200,6 @@ function createOrderMessage(customer, orderItems, orderTotal) {
     });
 
     message += `*${getText("total")}: ${formatPrice(orderTotal)}*\n\n`;
-
     message += `*${getText("full-name")}:* ${customer.name}\n`;
     message += `*${getText("your-phone")}:* ${customer.phone}\n`;
     message += `*${getText("delivery-address")}:* ${customer.address}\n`;
@@ -1307,6 +1209,339 @@ function createOrderMessage(customer, orderItems, orderTotal) {
     }
 
     return message;
+}
+
+/* QR CODE LIBRARY */
+
+function loadQRCodeLibrary() {
+    return new Promise((resolve, reject) => {
+        if (window.QRCode) {
+            resolve();
+            return;
+        }
+
+        const existingScript = document.querySelector(
+            'script[data-qrcode-library="true"]'
+        );
+
+        if (existingScript) {
+            existingScript.addEventListener("load", resolve, { once: true });
+            existingScript.addEventListener("error", reject, { once: true });
+            return;
+        }
+
+        const script = document.createElement("script");
+        script.src =
+            "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+        script.async = true;
+        script.dataset.qrcodeLibrary = "true";
+
+        script.onload = resolve;
+        script.onerror = () => reject(
+            new Error("QR Code library could not be loaded.")
+        );
+
+        document.head.appendChild(script);
+    });
+}
+
+/* RECEIPT URL */
+
+function createReceiptURL(token) {
+    const receiptURL = new URL(
+        window.location.pathname,
+        window.location.origin
+    );
+
+    receiptURL.searchParams.set("restaurant", currentRestaurantSlug);
+    receiptURL.searchParams.set("receipt", token);
+
+    return receiptURL.href;
+}
+
+/* SHOW ORDER CONFIRMATION */
+
+async function showOrderConfirmation(orderId, receiptURL) {
+    let confirmation = getElement("order-confirmation");
+
+    if (!confirmation) {
+        confirmation = document.createElement("div");
+        confirmation.id = "order-confirmation";
+
+        confirmation.style.cssText = `
+            position:fixed;
+            inset:0;
+            z-index:99999;
+            background:rgba(0,0,0,.75);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            padding:20px;
+            overflow-y:auto;
+        `;
+
+        document.body.appendChild(confirmation);
+    }
+
+    confirmation.innerHTML = `
+        <div style="
+            background:#fff;
+            color:#222;
+            width:100%;
+            max-width:440px;
+            padding:28px;
+            border-radius:18px;
+            text-align:center;
+            font-family:Arial,sans-serif;
+        ">
+            <h2 style="margin-top:0;">Order confirmed!</h2>
+            <p>Your order has been saved successfully.</p>
+
+            <p style="font-weight:bold;">Order ID</p>
+            <p style="font-size:12px;word-break:break-all;">
+                ${escapeHTML(orderId)}
+            </p>
+
+            <div id="order-confirmation-qr"
+                style="display:flex;justify-content:center;margin:22px auto;">
+            </div>
+
+            <p style="font-size:13px;">
+                Scan this QR code to view your receipt.
+            </p>
+
+            <a href="${escapeHTML(receiptURL)}"
+                target="_blank"
+                rel="noopener"
+                style="
+                    display:block;
+                    padding:12px;
+                    margin-top:15px;
+                    background:#222;
+                    color:#fff;
+                    border-radius:8px;
+                    text-decoration:none;
+                ">
+                View Order Receipt
+            </a>
+
+            <button id="close-order-confirmation"
+                type="button"
+                style="
+                    border:0;
+                    background:#eee;
+                    padding:12px 20px;
+                    margin-top:12px;
+                    border-radius:8px;
+                    cursor:pointer;
+                ">
+                Close
+            </button>
+        </div>
+    `;
+
+    getElement("close-order-confirmation")?.addEventListener("click", () => {
+        confirmation.remove();
+    });
+
+    try {
+        await loadQRCodeLibrary();
+
+        const qrContainer = getElement("order-confirmation-qr");
+
+        if (qrContainer && window.QRCode) {
+            new QRCode(qrContainer, {
+                text: receiptURL,
+                width: 190,
+                height: 190,
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+    } catch (error) {
+        console.error("QR generation error:", error);
+
+        const qrContainer = getElement("order-confirmation-qr");
+
+        if (qrContainer) {
+            qrContainer.textContent =
+                "QR unavailable. Use the receipt link above.";
+        }
+    }
+}
+
+/* SHOW PRIVATE RECEIPT PAGE */
+
+async function showReceiptPage(token) {
+    document.body.innerHTML = `
+        <main id="receipt-loading" style="
+            min-height:100vh;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            padding:24px;
+            font-family:Arial,sans-serif;
+            text-align:center;
+        ">
+            <div>
+                <h2>Loading your receipt...</h2>
+                <p>Please wait.</p>
+            </div>
+        </main>
+    `;
+
+    try {
+        const { data, error } = await supabaseClient.rpc(
+            "get_order_receipt",
+            {
+                p_tracking_token: token
+            }
+        );
+
+        if (error) throw error;
+
+        if (!data || !data.order_id) {
+            throw new Error("Receipt not found.");
+        }
+
+        const items = Array.isArray(data.items) ? data.items : [];
+
+        const itemRows = items.map(item => {
+            const quantity = Number(item.quantity) || 0;
+            const price = Number(item.unit_price) || 0;
+
+            return `
+                <tr>
+                    <td style="padding:12px 6px;border-bottom:1px solid #eee;">
+                        ${escapeHTML(item.product_name)}
+                    </td>
+                    <td style="padding:12px 6px;text-align:center;border-bottom:1px solid #eee;">
+                        ${quantity}
+                    </td>
+                    <td style="padding:12px 6px;text-align:right;border-bottom:1px solid #eee;">
+                        ${escapeHTML(formatPrice(price * quantity))}
+                    </td>
+                </tr>
+            `;
+        }).join("");
+
+        document.body.innerHTML = `
+            <main style="
+                min-height:100vh;
+                background:#f5f5f5;
+                padding:25px 15px;
+                font-family:Arial,sans-serif;
+                color:#222;
+            ">
+                <section style="
+                    max-width:600px;
+                    margin:20px auto;
+                    background:#fff;
+                    border-radius:16px;
+                    padding:25px;
+                    box-shadow:0 5px 25px rgba(0,0,0,.06);
+                ">
+                    <h1 style="text-align:center;margin-top:0;">
+                        ${escapeHTML(settings.name)}
+                    </h1>
+
+                    <h2 style="text-align:center;">Order Receipt</h2>
+
+                    <p style="text-align:center;color:#666;">
+                        Order ID
+                    </p>
+
+                    <p style="
+                        text-align:center;
+                        font-size:12px;
+                        word-break:break-all;
+                    ">
+                        ${escapeHTML(data.order_id)}
+                    </p>
+
+                    <p style="
+                        text-align:center;
+                        padding:10px;
+                        background:#f3f3f3;
+                        border-radius:8px;
+                    ">
+                        Status: <strong>${escapeHTML(data.status || "pending")}</strong>
+                    </p>
+
+                    <table style="
+                        width:100%;
+                        border-collapse:collapse;
+                        margin-top:20px;
+                    ">
+                        <thead>
+                            <tr>
+                                <th style="text-align:left;padding:10px 6px;">Item</th>
+                                <th style="text-align:center;padding:10px 6px;">Qty</th>
+                                <th style="text-align:right;padding:10px 6px;">Price</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${itemRows}
+                        </tbody>
+                    </table>
+
+                    <h2 style="text-align:right;margin-top:25px;">
+                        Total: ${escapeHTML(formatPrice(data.total))}
+                    </h2>
+
+                    <p style="
+                        text-align:center;
+                        color:#777;
+                        font-size:13px;
+                        margin-top:30px;
+                    ">
+                        Thank you for your order!
+                    </p>
+
+                    <button type="button"
+                        onclick="window.print()"
+                        style="
+                            width:100%;
+                            padding:13px;
+                            border:0;
+                            border-radius:8px;
+                            background:#222;
+                            color:#fff;
+                            font-size:15px;
+                            cursor:pointer;
+                        ">
+                        Print Receipt
+                    </button>
+                </section>
+            </main>
+        `;
+
+    } catch (error) {
+        console.error("Receipt loading error:", error);
+
+        document.body.innerHTML = `
+            <main style="
+                min-height:100vh;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                padding:25px;
+                font-family:Arial,sans-serif;
+                text-align:center;
+            ">
+                <div>
+                    <h2>Receipt unavailable</h2>
+                    <p>${escapeHTML(error.message || "Could not load this receipt.")}</p>
+                    <a href="${escapeHTML(
+                        window.location.pathname +
+                        "?restaurant=" +
+                        encodeURIComponent(currentRestaurantSlug)
+                    )}">
+                        Return to restaurant
+                    </a>
+                </div>
+            </main>
+        `;
+    }
 }
 
 /* SUBMIT ORDER */
@@ -1332,10 +1567,10 @@ async function submitOrder(event) {
     }
 
     const customer = {
-        name: getElement("customer-name").value.trim(),
-        phone: getElement("customer-phone").value.trim(),
-        address: getElement("customer-address").value.trim(),
-        notes: getElement("order-notes").value.trim()
+        name: getElement("customer-name")?.value.trim() || "",
+        phone: getElement("customer-phone")?.value.trim() || "",
+        address: getElement("customer-address")?.value.trim() || "",
+        notes: getElement("order-notes")?.value.trim() || ""
     };
 
     if (!customer.name || !customer.phone || !customer.address) {
@@ -1356,8 +1591,6 @@ async function submitOrder(event) {
         return;
     }
 
-    /* OPEN TEMPORARY WINDOW */
-
     const whatsappWindow = window.open("about:blank", "_blank");
 
     if (!whatsappWindow) {
@@ -1366,7 +1599,7 @@ async function submitOrder(event) {
     }
 
     try {
-        /* 1. VERIFY PRODUCTS IN SUPABASE */
+        /* VERIFY PRODUCTS */
 
         const productIds = [...new Set(
             items.map(item => String(item.id))
@@ -1380,9 +1613,7 @@ async function submitOrder(event) {
                 .eq("restaurant_id", currentRestaurantId);
 
         if (productsError) {
-            throw new Error(
-                "Products error: " + productsError.message
-            );
+            throw new Error("Products error: " + productsError.message);
         }
 
         if (
@@ -1390,11 +1621,11 @@ async function submitOrder(event) {
             || databaseProducts.length !== productIds.length
         ) {
             throw new Error(
-                "Some products could not be found in this restaurant. Refresh the store and try again."
+                "Some products could not be found in this restaurant. Refresh and try again."
             );
         }
 
-        /* 2. VERIFY RESTAURANT */
+        /* VERIFY RESTAURANT */
 
         const restaurantIds = [
             ...new Set(
@@ -1409,7 +1640,7 @@ async function submitOrder(event) {
             throw new Error("Restaurant information is invalid.");
         }
 
-        /* 3. VERIFY AVAILABILITY AND DATABASE PRICES */
+        /* VERIFY PRICES AND QUANTITIES */
 
         const verifiedItems = items.map(item => {
             const databaseProduct = databaseProducts.find(product => {
@@ -1425,15 +1656,21 @@ async function submitOrder(event) {
             }
 
             const price = Number(databaseProduct.price);
+            const quantity = Number(item.quantity);
 
-            if (!Number.isFinite(price) || price < 0) {
-                throw new Error("A product has an invalid price.");
+            if (
+                !Number.isFinite(price)
+                || price < 0
+                || !Number.isInteger(quantity)
+                || quantity <= 0
+            ) {
+                throw new Error("Invalid product price or quantity.");
             }
 
             return {
                 id: String(databaseProduct.id),
                 name: databaseProduct.name,
-                quantity: Number(item.quantity),
+                quantity,
                 price
             };
         });
@@ -1442,16 +1679,18 @@ async function submitOrder(event) {
             return total + item.price * item.quantity;
         }, 0);
 
-        /* 4. GENERATE ORDER UUID */
+        /* GENERATE ORDER ID AND PRIVATE TOKEN */
 
         const orderId = crypto.randomUUID();
+        const trackingToken = crypto.randomUUID();
 
-        /* 5. SAVE ORDER */
+        /* SAVE ORDER */
 
         const { error: orderError } = await supabaseClient
             .from("orders")
             .insert({
                 id: orderId,
+                tracking_token: trackingToken,
                 restaurant_id: currentRestaurantId,
                 customer_name: customer.name,
                 customer_phone: customer.phone,
@@ -1462,12 +1701,10 @@ async function submitOrder(event) {
             });
 
         if (orderError) {
-            throw new Error(
-                "Order save error: " + orderError.message
-            );
+            throw new Error("Order save error: " + orderError.message);
         }
 
-        /* 6. SAVE ORDER ITEMS */
+        /* SAVE ORDER ITEMS */
 
         const orderItems = verifiedItems.map(item => ({
             order_id: orderId,
@@ -1482,12 +1719,16 @@ async function submitOrder(event) {
 
         if (itemsError) {
             throw new Error(
-                "Order saved, but order items failed: "
-                + itemsError.message
+                "Order saved, but order items failed: " +
+                itemsError.message
             );
         }
 
-        /* 7. CREATE WHATSAPP MESSAGE */
+        /* CREATE RECEIPT LINK */
+
+        const receiptURL = createReceiptURL(trackingToken);
+
+        /* CREATE WHATSAPP MESSAGE */
 
         const message = createOrderMessage(
             customer,
@@ -1495,12 +1736,22 @@ async function submitOrder(event) {
             orderTotal
         );
 
-        const whatsappURL =
-            `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+        const completeMessage =
+            message +
+            "\n\nOrder ID: " + orderId +
+            "\nOrder Receipt: " + receiptURL;
 
-        /* 8. OPEN WHATSAPP */
+        const whatsappURL =
+            `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(completeMessage)}`;
+
+        /* OPEN WHATSAPP */
 
         whatsappWindow.location.href = whatsappURL;
+
+        /* CLEAR CART AFTER SUCCESSFUL SAVE */
+
+        cart = [];
+        saveCart();
 
         closeModal("checkout-modal");
 
@@ -1508,10 +1759,18 @@ async function submitOrder(event) {
 
         console.log("Order saved successfully:", orderId);
 
+        /* SHOW ORDER QR */
+
+        await showOrderConfirmation(orderId, receiptURL);
+
     } catch (error) {
         console.error("Submit order error:", error);
 
-        whatsappWindow.close();
+        try {
+            whatsappWindow.close();
+        } catch (closeError) {
+            console.warn("Could not close WhatsApp window:", closeError);
+        }
 
         showToast(error.message || "Could not save your order.");
     }
@@ -1526,7 +1785,6 @@ function toggleNavigation() {
     if (!nav || !button) return;
 
     const isOpen = nav.classList.toggle("active");
-
     button.setAttribute("aria-expanded", String(isOpen));
 }
 
@@ -1559,7 +1817,6 @@ function setupEventListeners() {
     getElement("open-cart")?.addEventListener("click", openCart);
     getElement("close-cart")?.addEventListener("click", closeCart);
     getElement("cart-overlay")?.addEventListener("click", closeCart);
-
     getElement("clear-cart")?.addEventListener("click", clearCart);
 
     getElement("checkout-button")?.addEventListener(
@@ -1587,15 +1844,12 @@ function setupEventListeners() {
 
     /* SEARCH */
 
-    getElement("product-search")?.addEventListener("input", () => {
-        renderProducts();
-    });
+    getElement("product-search")?.addEventListener("input", renderProducts);
 
     /* CATEGORY FILTER */
 
     getElement("category-list")?.addEventListener("click", event => {
         const button = event.target.closest("[data-category]");
-
         if (!button) return;
 
         activeCategory = button.dataset.category;
@@ -1711,7 +1965,6 @@ function setupEventListeners() {
 
         if (event.key === CART_KEY) {
             const updatedCart = readStorage(CART_KEY, []);
-
             cart = Array.isArray(updatedCart) ? updatedCart : [];
 
             normalizeCart();
@@ -1735,9 +1988,7 @@ function showRestaurantError() {
     const container = getElement("products-container");
     const emptyMessage = getElement("empty-menu");
 
-    if (container) {
-        container.innerHTML = "";
-    }
+    if (container) container.innerHTML = "";
 
     if (emptyMessage) {
         emptyMessage.hidden = false;
@@ -1752,7 +2003,7 @@ function showRestaurantError() {
 
 async function initializeWebsite() {
 
-    /* 1. LOAD RESTAURANT FIRST */
+    /* LOAD RESTAURANT FIRST */
 
     const restaurantLoaded = await loadRestaurantFromSupabase();
 
@@ -1761,19 +2012,31 @@ async function initializeWebsite() {
         return;
     }
 
-    /* 2. LOAD LOCAL DATA FOR THIS RESTAURANT */
+    /* RECEIPT MODE */
+
+    if (RECEIPT_TOKEN) {
+        settings = {
+            ...defaultSettings,
+            ...(restaurantSettingsFromDB || {})
+        };
+
+        await showReceiptPage(RECEIPT_TOKEN);
+        return;
+    }
+
+    /* LOAD LOCAL DATA */
 
     initializeData();
 
-    /* 3. APPLY RESTAURANT SETTINGS */
+    /* APPLY SETTINGS */
 
     applyStoreSettings();
 
-    /* 4. SETUP EVENTS */
+    /* SETUP EVENTS */
 
     setupEventListeners();
 
-    /* 5. APPLY LANGUAGE */
+    /* APPLY LANGUAGE */
 
     applyLanguage();
 
@@ -1787,7 +2050,7 @@ async function initializeWebsite() {
         year.textContent = new Date().getFullYear();
     }
 
-    /* 6. LOAD THIS RESTAURANT'S PRODUCTS */
+    /* LOAD PRODUCTS */
 
     const productsLoaded = await loadProductsFromSupabase();
 
