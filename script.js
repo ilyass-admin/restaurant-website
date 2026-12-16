@@ -1646,7 +1646,6 @@ function showOrderConfirmation(orderId, receiptURL) {
             text-align:center;
             font-family:Arial,sans-serif;
         ">
-            <h2 style="margin-top:0;">Order confirmed!</h2>
             <p>Your order has been saved successfully.</p>
 
             <p style="font-weight:bold;">Order ID</p>
