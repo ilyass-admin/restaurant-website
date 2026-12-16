@@ -1613,7 +1613,7 @@ function createReceiptURL(token) {
 
 /* SHOW ORDER CONFIRMATION */
 
-async function showOrderConfirmation(orderId, receiptURL) {
+function showOrderConfirmation(orderId, receiptURL) {
     let confirmation = getElement("order-confirmation");
 
     if (!confirmation) {
@@ -1654,14 +1654,6 @@ async function showOrderConfirmation(orderId, receiptURL) {
                 ${escapeHTML(orderId)}
             </p>
 
-            <div id="order-confirmation-qr"
-                style="display:flex;justify-content:center;margin:22px auto;">
-            </div>
-
-            <p style="font-size:13px;">
-                Scan this QR code to view your receipt.
-            </p>
-
             <a href="${escapeHTML(receiptURL)}"
                 target="_blank"
                 rel="noopener"
@@ -1695,30 +1687,6 @@ async function showOrderConfirmation(orderId, receiptURL) {
     getElement("close-order-confirmation")?.addEventListener("click", () => {
         confirmation.remove();
     });
-
-    try {
-        await loadQRCodeLibrary();
-
-        const qrContainer = getElement("order-confirmation-qr");
-
-        if (qrContainer && window.QRCode) {
-            new QRCode(qrContainer, {
-                text: receiptURL,
-                width: 190,
-                height: 190,
-                correctLevel: QRCode.CorrectLevel.H
-            });
-        }
-    } catch (error) {
-        console.error("QR generation error:", error);
-
-        const qrContainer = getElement("order-confirmation-qr");
-
-        if (qrContainer) {
-            qrContainer.textContent =
-                "QR unavailable. Use the receipt link above.";
-        }
-    }
 }
 
 /* SHOW PRIVATE RECEIPT PAGE */
