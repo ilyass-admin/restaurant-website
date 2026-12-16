@@ -292,51 +292,51 @@
 
             <!-- ORDER QR CODE MODAL -->
 
-<div class="order-qr-modal" id="order-qr-modal">
+            <div class="order-qr-modal" id="order-qr-modal">
 
-    <div class="order-qr-content">
+                <div class="order-qr-content">
 
-        <button
-            type="button"
-            id="close-order-qr"
-            class="modal-close"
-            aria-label="Close QR Code">
-            ×
-        </button>
+                    <button
+                        type="button"
+                        id="close-order-qr"
+                        class="modal-close"
+                        aria-label="Close QR Code">
+                        ×
+                    </button>
 
-        <h2 id="order-qr-title">Order QR Code</h2>
+                    <h2 id="order-qr-title">Order QR Code</h2>
 
-        <p id="order-qr-order-id"></p>
+                    <p id="order-qr-order-id"></p>
 
-        <p>
-            Scan this QR code to view the private order receipt.
-        </p>
+                    <p>
+                        Scan this QR code to view the private order receipt.
+                    </p>
 
-        <div class="order-qr-image-wrapper">
+                    <div class="order-qr-image-wrapper">
 
-            <div
-                id="order-qr-code"
-                style="width:240px;height:240px;margin:auto;">
+                        <div
+                            id="order-qr-code"
+                            style="width:240px;height:240px;margin:auto;">
+                        </div>
+
+                    </div>
+
+                    <p id="order-qr-url"></p>
+
+                    <div class="modal-actions">
+
+                        <button
+                            type="button"
+                            class="primary-button"
+                            id="print-order-qr">
+                            Print QR Code
+                        </button>
+
+                    </div>
+
+                </div>
+
             </div>
-
-        </div>
-
-        <p id="order-qr-url"></p>
-
-        <div class="modal-actions">
-
-            <button
-                type="button"
-                class="primary-button"
-                id="print-order-qr">
-                Print QR Code
-            </button>
-
-        </div>
-
-    </div>
-
-</div>
 
             <div class="order-qr-modal" id="order-qr-modal">
 
@@ -612,6 +612,96 @@
                     </div>
 
                 </form>
+
+                <!-- ACCOUNT SETTINGS -->
+
+                <div class="settings-card">
+
+                    <h3>Account Settings</h3>
+                    <p>Manage your admin email and password.</p>
+
+                    <h4>Change Email</h4>
+
+                    <form id="change-email-form">
+
+                        <div class="form-group">
+                            <label for="account-current-email">Current Email</label>
+                            <input
+                                type="email"
+                                id="account-current-email"
+                                readonly>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="account-email-password">Current Password</label>
+                            <input
+                                type="password"
+                                id="account-email-password"
+                                autocomplete="current-password"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="account-new-email">New Email</label>
+                            <input
+                                type="email"
+                                id="account-new-email"
+                                autocomplete="email"
+                                required>
+                        </div>
+
+                        <button type="submit" class="primary-button">
+                            Update Email
+                        </button>
+
+                    </form>
+
+                    <hr>
+
+                    <h4>Change Password</h4>
+
+                    <form id="change-password-form">
+
+                        <div class="form-group">
+                            <label for="account-password-current">
+                                Current Password
+                            </label>
+                            <input
+                                type="password"
+                                id="account-password-current"
+                                autocomplete="current-password"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="account-password-new">New Password</label>
+                            <input
+                                type="password"
+                                id="account-password-new"
+                                autocomplete="new-password"
+                                minlength="8"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="account-password-confirm">
+                                Confirm New Password
+                            </label>
+                            <input
+                                type="password"
+                                id="account-password-confirm"
+                                autocomplete="new-password"
+                                minlength="8"
+                                required>
+                        </div>
+
+                        <button type="submit" class="primary-button">
+                            Update Password
+                        </button>
+
+                    </form>
+
+                </div>
 
             </section>
 
