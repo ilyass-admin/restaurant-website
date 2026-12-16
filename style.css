@@ -1422,3 +1422,125 @@ select:focus-visible {
         font-size: clamp(32px, 9vw, 48px);
     }
 }
+/* =========================================
+   MAISON - PREMIUM MENU DESIGN
+========================================= */
+
+#menu {
+    background: #fbf5ed;
+    padding-top: 85px;
+    padding-bottom: 85px;
+    position: relative;
+}
+
+#menu h2 {
+    color: #2b1b12;
+    font-family: Georgia, serif;
+    font-weight: 700;
+}
+
+#menu p {
+    color: #79685a;
+}
+
+#category-list {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 25px auto;
+}
+
+#product-search {
+    display: block;
+    width: min(100% - 30px, 430px);
+    margin: 25px auto;
+    padding: 14px 18px;
+    border: 1px solid #e6d6c4;
+    border-radius: 30px;
+    background: #fff;
+    color: #30251f;
+    outline: none;
+}
+
+#product-search:focus {
+    border-color: #c89545;
+    box-shadow: 0 0 0 3px rgba(200, 149, 69, 0.12);
+}
+
+#products-container {
+    gap: 24px;
+}
+
+@media (max-width: 600px) {
+   #menu  {
+        padding-top: 55px;
+        padding-bottom: 55px;
+    }
+
+    #category-list {
+        gap: 8px;
+    }
+
+    #product-search {
+        width: 100%;
+    }
+}
+/* =========================================
+   MAISON - PREMIUM ABOUT & FOOTER
+========================================= */
+
+#about {
+    background: #fffaf3;
+    padding-top: 85px;
+    padding-bottom: 85px;
+}
+
+#about h2 {
+    color: #302016;
+    font-family: Georgia, serif;
+}
+
+#about p {
+    color: #76665a;
+    line-height: 1.9;
+}
+
+#contact {
+    background: #281a12;
+    color: #fff;
+    padding-top: 75px;
+    padding-bottom: 75px;
+}
+
+#contact h2,
+#contact h3 {
+    color: #e7b65e;
+}
+
+#contact p {
+    color: #e4d9cc;
+    line-height: 1.8;
+}
+
+.site-footer {
+    background: #180f0b;
+    color: #eee1d2;
+    border-top: 1px solid rgba(231, 182, 94, 0.25);
+}
+
+.site-footer a:hover {
+    color: #e7b65e;
+}
+
+@media (max-width: 700px) {
+    #about {
+        padding-top: 55px;
+        padding-bottom: 55px;
+    }
+
+    #contact {
+        padding-top: 50px;
+        padding-bottom: 50px;
+    }
+}
