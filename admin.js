@@ -328,7 +328,7 @@ function renderOrdersTable(targetId, orderList, allItems) {
     if (orderList.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="9" class="empty-table">
+                <td colspan="10" class="empty-table">
                     No orders found.
                 </td>
             </tr>
@@ -378,6 +378,14 @@ function renderOrdersTable(targetId, orderList, allItems) {
                     <button type="button" class="order-details-btn"
                         data-order-details="${escapeHTML(order.id)}">
                         Details
+                    </button>
+                </td>
+                <td>
+                    <button
+                        type="button"
+                        data-delete-order="${escapeHTML(order.id)}"
+                        style="background:#dc2626;color:white;border:0;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:bold;">
+                        DELETE
                     </button>
                 </td>
             </tr>
@@ -586,6 +594,49 @@ async function updateOrderStatus(orderId, newStatus) {
 
     order.status = newStatus;
     showToast("Order status updated successfully");
+}
+/* DELETE ORDER */
+
+async function deleteOrder(orderId) {
+    const order = orders.find(item =>
+        String(item.id) === String(orderId)
+    );
+
+    if (!order || !currentRestaurantId) {
+        showToast("Order not found.");
+        return;
+    }
+
+    if (!confirm("Are you sure you want to permanently delete this order?")) {
+        return;
+    }
+
+    const { error: itemsError } = await supabaseClient
+        .from("order_items")
+        .delete()
+        .eq("order_id", orderId);
+
+    if (itemsError) {
+        console.error("Delete order items error:", itemsError);
+        showToast("Could not delete order items: " + itemsError.message);
+        return;
+    }
+
+    const { error } = await supabaseClient
+        .from("orders")
+        .delete()
+        .eq("id", orderId)
+        .eq("restaurant_id", currentRestaurantId);
+
+    if (error) {
+        console.error("Delete order error:", error);
+        showToast("Could not delete order: " + error.message);
+        return;
+    }
+
+    showToast("Order deleted successfully.");
+
+    await loadOrdersFromSupabase();
 }
 /* ORDER DETAILS */
 
@@ -1286,29 +1337,42 @@ function refreshAdmin() {
 /* EVENTS */
 
 function setupAdminEvents() {
-getElement("orders-table-body")?.addEventListener("change", event => {
-    const select = event.target.closest("[data-order-status]");
 
-   if (select) {
-    select.className = `order-status-select status-${select.value.toLowerCase()}`;
+    getElement("orders-table-body")?.addEventListener("change", event => {
+        const select = event.target.closest("[data-order-status]");
 
-    updateOrderStatus(
-        select.dataset.orderStatus,
-        select.value
-    );
-}
-});
-getElement("orders-table-body")?.addEventListener("click", event => {
-    const button = event.target.closest("[data-order-details]");
+        if (select) {
+            select.className = `order-status-select status-${select.value.toLowerCase()}`;
 
-    if (button) {
-        showOrderDetails(button.dataset.orderDetails);
-    }
-});
+            updateOrderStatus(
+                select.dataset.orderStatus,
+                select.value
+            );
+        }
+    });
 
-getElement("close-order-details")?.addEventListener("click", () => {
-    getElement("order-details-modal")?.classList.remove("active");
-});
+    getElement("orders-table-body")?.addEventListener("click", event => {
+        const button = event.target.closest("[data-order-details]");
+
+        if (button) {
+            showOrderDetails(button.dataset.orderDetails);
+        }
+    });
+
+    // NEW DELETE ORDER LISTENER
+    getElement("orders-table-body")?.addEventListener("click", event => {
+        const button = event.target.closest("[data-delete-order]");
+
+        if (button) {
+            deleteOrder(button.dataset.deleteOrder);
+        }
+    });
+    // END DELETE ORDER LISTENER
+
+    getElement("close-order-details")?.addEventListener("click", () => {
+        getElement("order-details-modal")?.classList.remove("active");
+    });
+
     /* NAVIGATION */
 
     document.querySelectorAll("[data-section]").forEach(button => {
@@ -1350,32 +1414,34 @@ getElement("close-order-details")?.addEventListener("click", () => {
         "submit",
         handleSettingsSubmit
     );
-/* STORE LINK */
 
-getElement("setting-slug")?.addEventListener("input", event => {
-    const slug = normalizeSlug(event.target.value);
-    const linkInput = getElement("setting-store-link");
+    /* STORE LINK */
 
-    if (linkInput) {
-        linkInput.value = createStoreLink(slug);
-    }
-});
+    getElement("setting-slug")?.addEventListener("input", event => {
+        const slug = normalizeSlug(event.target.value);
+        const linkInput = getElement("setting-store-link");
 
-getElement("copy-store-link")?.addEventListener("click", async () => {
-    const link = getElement("setting-store-link")?.value;
+        if (linkInput) {
+            linkInput.value = createStoreLink(slug);
+        }
+    });
 
-    if (!link) {
-        showToast("Store link is not available.");
-        return;
-    }
+    getElement("copy-store-link")?.addEventListener("click", async () => {
+        const link = getElement("setting-store-link")?.value;
 
-    try {
-        await navigator.clipboard.writeText(link);
-        showToast("Store link copied successfully.");
-    } catch (error) {
-        showToast("Could not copy the link.");
-    }
-});
+        if (!link) {
+            showToast("Store link is not available.");
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(link);
+            showToast("Store link copied successfully.");
+        } catch (error) {
+            showToast("Could not copy the link.");
+        }
+    });
+
     /* CLOSE MODAL */
 
     document.querySelectorAll("[data-close-product-modal]").forEach(button => {
