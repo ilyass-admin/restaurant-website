@@ -900,3 +900,68 @@
     </form>
 
 </div>
+<!-- PASSWORD RECOVERY SCREEN -->
+
+<div id="password-recovery-screen" style="
+    display:none;
+    position:fixed;
+    inset:0;
+    z-index:100000;
+    background:#f5f5f5;
+    justify-content:center;
+    align-items:center;
+    padding:20px;
+">
+
+    <form id="password-recovery-form" style="
+        background:white;
+        padding:30px;
+        border-radius:15px;
+        width:100%;
+        max-width:400px;
+        box-shadow:0 5px 25px rgba(0,0,0,0.08);
+    ">
+
+        <h2 style="text-align:center;margin-bottom:20px;">
+            Reset Password
+        </h2>
+
+        <label>New Password</label>
+
+        <input
+            type="password"
+            id="recovery-new-password"
+            required
+            minlength="8"
+            autocomplete="new-password"
+            placeholder="Enter new password"
+            style="width:100%;padding:12px;margin:8px 0 18px;box-sizing:border-box;"
+        >
+
+        <label>Confirm New Password</label>
+
+        <input
+            type="password"
+            id="recovery-confirm-password"
+            required
+            minlength="8"
+            autocomplete="new-password"
+            placeholder="Confirm new password"
+            style="width:100%;padding:12px;margin:8px 0 20px;box-sizing:border-box;"
+        >
+
+        <button
+            type="submit"
+            style="width:100%;padding:13px;background:#222;color:white;border:0;border-radius:8px;cursor:pointer;"
+        >
+            Update Password
+        </button>
+
+        <p
+            id="recovery-error"
+            style="text-align:center;margin-top:15px;"
+        ></p>
+
+    </form>
+
+</div>
