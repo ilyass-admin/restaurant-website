@@ -1849,7 +1849,32 @@ function refreshAdmin() {
 /* EVENTS */
 
 function setupAdminEvents() {
+/* WALK-IN ORDER BUTTON */
 
+    const ordersSection = getElement("orders-section");
+
+    if (ordersSection && !getElement("admin-walkin-order-button")) {
+        const walkInButton = document.createElement("button");
+
+        walkInButton.id = "admin-walkin-order-button";
+        walkInButton.type = "button";
+        walkInButton.textContent = "+ Walk-in Order";
+
+        walkInButton.style.cssText = `
+            background:#30251f;
+            color:white;
+            border:0;
+            padding:12px 20px;
+            border-radius:8px;
+            cursor:pointer;
+            font-weight:bold;
+            margin:15px 0;
+        `;
+
+        walkInButton.addEventListener("click", openWalkInOrder);
+
+        ordersSection.prepend(walkInButton);
+    }
     /* ORDER STATUS */
 
     getElement("orders-table-body")?.addEventListener("change", event => {
