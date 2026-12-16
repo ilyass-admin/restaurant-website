@@ -232,7 +232,9 @@ async function handleChangeEmail(event) {
     if (button) button.disabled = true;
 
     try {
-        const { error: verifyError } =
+        const originalUserId = currentUser.id;
+
+        const { data: loginData, error: verifyError } =
             await supabaseClient.auth.signInWithPassword({
                 email: currentUser.email,
                 password
@@ -240,6 +242,12 @@ async function handleChangeEmail(event) {
 
         if (verifyError) {
             showToast("Current password is incorrect.");
+            return;
+        }
+
+        if (loginData.user.id !== originalUserId) {
+            showToast("Account verification failed. Please log in again.");
+            await supabaseClient.auth.signOut();
             return;
         }
 
@@ -262,17 +270,17 @@ async function handleChangeEmail(event) {
         loadAccountSettings();
 
         showToast(
-            "Email update requested. Check your inbox to confirm the change."
+            "Email change requested. Check your email inboxes for confirmation."
         );
 
     } catch (error) {
         console.error("Email update error:", error);
         showToast("Could not update email.");
+
     } finally {
         if (button) button.disabled = false;
     }
 }
-
 /* CHANGE PASSWORD */
 
 async function handleChangePassword(event) {
@@ -319,7 +327,9 @@ async function handleChangePassword(event) {
     if (button) button.disabled = true;
 
     try {
-        const { error: verifyError } =
+        const originalUserId = currentUser.id;
+
+        const { data: loginData, error: verifyError } =
             await supabaseClient.auth.signInWithPassword({
                 email: currentUser.email,
                 password: currentPassword
@@ -327,6 +337,12 @@ async function handleChangePassword(event) {
 
         if (verifyError) {
             showToast("Current password is incorrect.");
+            return;
+        }
+
+        if (loginData.user.id !== originalUserId) {
+            showToast("Account verification failed. Please log in again.");
+            await supabaseClient.auth.signOut();
             return;
         }
 
@@ -352,6 +368,7 @@ async function handleChangePassword(event) {
     } catch (error) {
         console.error("Password update error:", error);
         showToast("Could not update password.");
+
     } finally {
         if (button) button.disabled = false;
     }
