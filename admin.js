@@ -2450,7 +2450,6 @@ async function startAdmin() {
 
     async function openDashboard(user) {
         currentUser = user;
-      
 
         const { data, error } = await supabaseClient
             .from("restaurants")
@@ -2494,6 +2493,8 @@ async function startAdmin() {
         loginScreen.style.display = "flex";
     }
 
+    /* LOGIN */
+
     if (loginForm) {
         loginForm.addEventListener("submit", async function(event) {
             event.preventDefault();
@@ -2503,7 +2504,11 @@ async function startAdmin() {
 
             const button = loginForm.querySelector("button[type='submit']");
 
-            if (loginError) loginError.textContent = "";
+            if (loginError) {
+                loginError.textContent = "";
+                loginError.style.color = "red";
+            }
+
             if (button) button.disabled = true;
 
             try {
@@ -2526,11 +2531,69 @@ async function startAdmin() {
                 console.error("Login error:", error);
 
                 if (loginError) {
-                    loginError.textContent = "An unexpected login error occurred.";
+                    loginError.textContent =
+                        "An unexpected login error occurred.";
                 }
 
             } finally {
                 if (button) button.disabled = false;
+            }
+        });
+    }
+
+    /* FORGOT PASSWORD */
+
+    const forgotPasswordButton =
+        getElement("forgot-password-link");
+
+    if (forgotPasswordButton) {
+        forgotPasswordButton.addEventListener("click", async function() {
+            const email = getElement("login-email")?.value.trim();
+
+            if (!email) {
+                if (loginError) {
+                    loginError.style.color = "red";
+                    loginError.textContent =
+                        "Please enter your email first.";
+                }
+                return;
+            }
+
+            forgotPasswordButton.disabled = true;
+
+            if (loginError) {
+                loginError.textContent = "";
+                loginError.style.color = "red";
+            }
+
+            try {
+                const { error } =
+                    await supabaseClient.auth.resetPasswordForEmail(
+                        email,
+                        {
+                            redirectTo:
+                                window.location.origin + "/admin.html"
+                        }
+                    );
+
+                if (error) throw error;
+
+                if (loginError) {
+                    loginError.style.color = "green";
+                    loginError.textContent =
+                        "Password reset email sent. Check your Gmail inbox.";
+                }
+
+            } catch (error) {
+                console.error("Password reset error:", error);
+
+                if (loginError) {
+                    loginError.style.color = "red";
+                    loginError.textContent = error.message;
+                }
+
+            } finally {
+                forgotPasswordButton.disabled = false;
             }
         });
     }
