@@ -3,7 +3,7 @@
 /* =========================================
    RESTAURANT WEBSITE
    MULTI-RESTAURANT STOREFRONT
-   ORDER QR + PRIVATE RECEIPT
+   STORE QR + ORDER QR + PRIVATE RECEIPT
 ========================================= */
 
 /* MULTI-RESTAURANT */
@@ -1210,7 +1210,6 @@ function createOrderMessage(customer, orderItems, orderTotal) {
 
     return message;
 }
-
 /* QR CODE LIBRARY */
 
 function loadQRCodeLibrary() {
@@ -1243,6 +1242,359 @@ function loadQRCodeLibrary() {
 
         document.head.appendChild(script);
     });
+}
+
+/* STORE URL */
+
+function createStoreURL() {
+    const storeURL = new URL(
+        window.location.pathname,
+        window.location.origin
+    );
+
+    storeURL.searchParams.set("restaurant", currentRestaurantSlug);
+    storeURL.searchParams.delete("receipt");
+
+    return storeURL.href;
+}
+
+/* STORE QR STYLES */
+
+function addStoreQRStyles() {
+    if (getElement("store-qr-styles")) return;
+
+    const style = document.createElement("style");
+    style.id = "store-qr-styles";
+
+    style.textContent = `
+        #store-qr-button {
+            position: fixed;
+            bottom: 24px;
+            left: 20px;
+            z-index: 150;
+            border: 0;
+            border-radius: 30px;
+            padding: 13px 20px;
+            background: #171714;
+            color: #c59b55;
+            font-size: 13px;
+            font-weight: bold;
+            box-shadow: 0 5px 20px rgba(0,0,0,.20);
+            cursor: pointer;
+            transition: .25s ease;
+        }
+
+        #store-qr-button:hover {
+            background: #c59b55;
+            color: #171714;
+            transform: translateY(-3px);
+        }
+
+        #store-qr-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 99990;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: rgba(0,0,0,.72);
+            overflow-y: auto;
+        }
+
+        #store-qr-modal.active {
+            display: flex;
+        }
+
+        #store-qr-modal .store-qr-card {
+            width: 100%;
+            max-width: 390px;
+            padding: 30px 22px;
+            background: #fff;
+            color: #171714;
+            border-radius: 18px;
+            text-align: center;
+            font-family: Arial, sans-serif;
+            box-shadow: 0 15px 50px rgba(0,0,0,.25);
+            position: relative;
+        }
+
+        #store-qr-modal .store-qr-close {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 34px;
+            height: 34px;
+            border: 0;
+            border-radius: 50%;
+            background: #f1eee8;
+            color: #171714;
+            font-size: 23px;
+            cursor: pointer;
+        }
+
+        #store-qr-modal .store-qr-title {
+            margin: 5px 25px 5px;
+            font-family: Georgia, serif;
+            font-size: 25px;
+        }
+
+        #store-qr-modal .store-qr-subtitle {
+            color: #777;
+            font-size: 13px;
+            margin-bottom: 22px;
+        }
+
+        #store-qr-modal .store-qr-code {
+            min-height: 210px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+            background: #fff;
+        }
+
+        #store-qr-modal .store-qr-code img,
+        #store-qr-modal .store-qr-code canvas {
+            max-width: 100%;
+            height: auto;
+        }
+
+        #store-qr-modal .store-qr-link {
+            display: block;
+            margin: 15px 0;
+            padding: 10px;
+            background: #f7f4ee;
+            border-radius: 7px;
+            color: #555;
+            font-size: 11px;
+            overflow-wrap: anywhere;
+        }
+
+        #store-qr-modal .store-qr-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        #store-qr-modal .store-qr-actions button {
+            flex: 1;
+            border: 0;
+            border-radius: 7px;
+            padding: 12px 8px;
+            background: #171714;
+            color: #fff;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        #store-qr-modal .store-qr-actions button:first-child {
+            background: #c59b55;
+            color: #171714;
+        }
+
+        @media (max-width: 480px) {
+            #store-qr-button {
+                bottom: 16px;
+                left: 12px;
+                padding: 11px 15px;
+                font-size: 12px;
+            }
+        }
+
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+
+            #store-qr-modal,
+            #store-qr-modal * {
+                visibility: visible !important;
+            }
+
+            #store-qr-modal {
+                display: flex !important;
+                position: absolute !important;
+                inset: 0 !important;
+                padding: 0 !important;
+                background: #fff !important;
+                overflow: visible !important;
+            }
+
+            #store-qr-modal .store-qr-card {
+                max-width: none !important;
+                width: 100% !important;
+                box-shadow: none !important;
+                border: 0 !important;
+            }
+
+            #store-qr-modal .store-qr-close,
+            #store-qr-modal .store-qr-actions,
+            #store-qr-modal .store-qr-link {
+                display: none !important;
+            }
+        }
+    `;
+
+    document.head.appendChild(style);
+}
+
+/* CREATE STORE QR INTERFACE */
+
+function setupStoreQRCode() {
+    if (RECEIPT_TOKEN || !currentRestaurantSlug) return;
+
+    if (getElement("store-qr-button")) return;
+
+    addStoreQRStyles();
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = "store-qr-button";
+    button.textContent = "▦ Restaurant QR";
+    button.setAttribute("aria-label", "Show restaurant QR code");
+
+    document.body.appendChild(button);
+
+    const modal = document.createElement("div");
+    modal.id = "store-qr-modal";
+    modal.setAttribute("aria-hidden", "true");
+
+    modal.innerHTML = `
+        <div class="store-qr-card" role="dialog" aria-modal="true"
+            aria-labelledby="store-qr-title">
+
+            <button type="button" class="store-qr-close"
+                id="store-qr-close" aria-label="Close">×</button>
+
+            <h2 class="store-qr-title" id="store-qr-title">
+                ${escapeHTML(settings.name || "Restaurant")}
+            </h2>
+
+            <p class="store-qr-subtitle">
+                Scan to open our restaurant menu
+            </p>
+
+            <div class="store-qr-code" id="store-qr-code">
+                Preparing QR code...
+            </div>
+
+            <div class="store-qr-link" id="store-qr-link"></div>
+
+            <div class="store-qr-actions">
+                <button type="button" id="store-qr-print">
+                    Print QR Code
+                </button>
+
+                <button type="button" id="store-qr-copy">
+                    Copy Store Link
+                </button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const storeURL = createStoreURL();
+
+    const linkElement = getElement("store-qr-link");
+    if (linkElement) {
+        linkElement.textContent = storeURL;
+    }
+
+    button.addEventListener("click", openStoreQRCode);
+
+    getElement("store-qr-close")?.addEventListener("click", closeStoreQRCode);
+
+    modal.addEventListener("click", event => {
+        if (event.target === modal) {
+            closeStoreQRCode();
+        }
+    });
+
+    getElement("store-qr-print")?.addEventListener("click", () => {
+        window.print();
+    });
+
+    getElement("store-qr-copy")?.addEventListener("click", async () => {
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(storeURL);
+            } else {
+                const temporaryInput = document.createElement("textarea");
+                temporaryInput.value = storeURL;
+                temporaryInput.style.position = "fixed";
+                temporaryInput.style.opacity = "0";
+                document.body.appendChild(temporaryInput);
+                temporaryInput.select();
+
+                const copied = document.execCommand("copy");
+                temporaryInput.remove();
+
+                if (!copied) {
+                    throw new Error("Copy command failed.");
+                }
+            }
+
+            showToast("Store link copied successfully.");
+
+        } catch (error) {
+            console.error("Store link copy error:", error);
+            showToast("Could not copy the store link.");
+        }
+    });
+}
+
+/* OPEN STORE QR */
+
+async function openStoreQRCode() {
+    const modal = getElement("store-qr-modal");
+    const qrContainer = getElement("store-qr-code");
+
+    if (!modal || !qrContainer) return;
+
+    modal.classList.add("active");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("no-scroll");
+
+    qrContainer.textContent = "Preparing QR code...";
+
+    try {
+        await loadQRCodeLibrary();
+
+        qrContainer.innerHTML = "";
+
+        new QRCode(qrContainer, {
+            text: createStoreURL(),
+            width: 210,
+            height: 210,
+            correctLevel: QRCode.CorrectLevel.H
+        });
+
+    } catch (error) {
+        console.error("Store QR generation error:", error);
+        qrContainer.textContent =
+            "QR code unavailable. Please check your internet connection.";
+    }
+}
+
+/* CLOSE STORE QR */
+
+function closeStoreQRCode() {
+    const modal = getElement("store-qr-modal");
+    if (!modal) return;
+
+    modal.classList.remove("active");
+    modal.setAttribute("aria-hidden", "true");
+
+    const anotherModalOpen = document.querySelector(
+        ".modal-overlay.active, .cart-drawer.active"
+    );
+
+    if (!anotherModalOpen) {
+        document.body.classList.remove("no-scroll");
+    }
 }
 
 /* RECEIPT URL */
@@ -1924,6 +2276,7 @@ function setupEventListeners() {
         if (event.key === "Escape") {
             closeAllModals();
             closeNavigation();
+            closeStoreQRCode();
         }
     });
 
@@ -2035,6 +2388,10 @@ async function initializeWebsite() {
     /* SETUP EVENTS */
 
     setupEventListeners();
+
+    /* STORE QR */
+
+    setupStoreQRCode();
 
     /* APPLY LANGUAGE */
 
