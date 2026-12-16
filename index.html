@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Discover delicious food and order online.">
+    <meta name="theme-color" content="#171714">
+    <title>Maison Restaurant | Fresh Food & Great Taste</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js" defer></script>
+<script src="script.js" defer></script>
+</head>
+<body>
+
+    <!-- ANNOUNCEMENT -->
+    <div class="announcement-bar" id="announcement-bar">
+        <p id="announcement-text">Fresh food, made with love. Order today!</p>
+    </div>
+
+    <!-- HEADER -->
+    <header class="site-header">
+        <div class="header-inner">
+
+            <a href="#home" class="brand" aria-label="Home">
+                <span class="brand-mark" id="store-logo">M</span>
+                <span class="brand-name" id="store-name">MAISON</span>
+            </a>
+
+            <nav class="main-nav" id="main-nav">
+                <a href="#home" class="nav-link" data-i18n="home">Home</a>
+                <a href="#menu" class="nav-link" data-i18n="menu">Menu</a>
+                <a href="#about" class="nav-link" data-i18n="about">About</a>
+                <a href="#contact" class="nav-link" data-i18n="contact">Contact</a>
+            </nav>
+
+            <div class="header-actions">
+                <select id="language-selector" aria-label="Select language">
+                    <option value="en">EN</option>
+                    <option value="fr">FR</option>
+                    <option value="ar">AR</option>
+                </select>
+
+                <button type="button" class="cart-button" id="open-cart">
+                    <span data-i18n="cart">Cart</span>
+                    <span class="cart-count" id="cart-count">0</span>
+                </button>
+
+                <button type="button" class="menu-toggle" id="menu-toggle"
+                    aria-label="Open navigation" aria-expanded="false">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+
+        </div>
+    </header>
+
+    <main>
+
+        <!-- HERO -->
+        <section class="hero-section" id="home">
+            <div class="hero-content">
+                <span class="hero-eyebrow" id="hero-eyebrow">
+                    WELCOME TO OUR RESTAURANT
+                </span>
+
+                <h1 id="hero-title">
+                    Good Food.<br>
+                    Great Moments.
+                </h1>
+
+                <p id="hero-description">
+                    Discover delicious meals prepared with fresh ingredients
+                    and served with passion.
+                </p>
+
+                <a href="#menu" class="primary-button" data-i18n="explore-menu">
+                    Explore Our Menu
+                </a>
+            </div>
+
+            <div class="hero-image-wrapper">
+                <img
+                    id="hero-image"
+                    src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1200&q=85"
+                    alt="Delicious restaurant food"
+                >
+            </div>
+        </section>
+
+        <!-- FEATURES -->
+        <section class="features-section">
+            <div class="feature-item">
+                <span class="feature-icon">✦</span>
+                <h3 data-i18n="fresh-food">Fresh Ingredients</h3>
+                <p data-i18n="fresh-description">Freshness in every bite.</p>
+            </div>
+
+            <div class="feature-item">
+                <span class="feature-icon">♨</span>
+                <h3 data-i18n="made-with-love">Made With Love</h3>
+                <p data-i18n="love-description">Prepared with care.</p>
+            </div>
+
+            <div class="feature-item">
+                <span class="feature-icon">◷</span>
+                <h3 data-i18n="quick-service">Quick Service</h3>
+                <p data-i18n="service-description">Your satisfaction matters.</p>
+            </div>
+        </section>
+
+        <!-- MENU -->
+        <section class="menu-section" id="menu">
+
+            <div class="section-heading">
+                <span class="section-eyebrow" data-i18n="our-menu">
+                    OUR MENU
+                </span>
+
+                <h2 data-i18n="menu-title">Discover Our Dishes</h2>
+
+                <p data-i18n="menu-description">
+                    Explore our selection of freshly prepared dishes.
+                </p>
+            </div>
+
+            <div class="menu-toolbar">
+                <div class="category-list" id="category-list">
+                    <button type="button" class="category-button active"
+                        data-category="all" data-i18n="all">
+                        All
+                    </button>
+                </div>
+
+                <div class="menu-search">
+                    <input
+                        type="search"
+                        id="product-search"
+                        placeholder="Search dishes..."
+                        aria-label="Search dishes"
+                    >
+                </div>
+            </div>
+
+            <div class="products-container" id="products-container">
+                <div class="loading-message">Loading menu...</div>
+            </div>
+
+            <div class="empty-menu" id="empty-menu" hidden>
+                <p data-i18n="no-products">No dishes found.</p>
+            </div>
+
+        </section>
+
+        <!-- ABOUT -->
+        <section class="about-section" id="about">
+            <div class="about-image">
+                <img
+                    id="about-image"
+                    src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1000&q=85"
+                    alt="Restaurant dining experience"
+                    loading="lazy"
+                >
+            </div>
+
+            <div class="about-content">
+                <span class="section-eyebrow" data-i18n="our-story">
+                    OUR STORY
+                </span>
+
+                <h2 id="about-title">A Passion for Great Food</h2>
+
+                <p id="about-description">
+                    We believe every meal should be special. Our team prepares
+                    delicious food using carefully selected ingredients,
+                    bringing people together around the table.
+                </p>
+
+                <a href="#contact" class="secondary-button"
+                    data-i18n="visit-us">
+                    Visit Us
+                </a>
+            </div>
+        </section>
+
+        <!-- CONTACT -->
+        <section class="contact-section" id="contact">
+            <div class="section-heading">
+                <span class="section-eyebrow" data-i18n="get-in-touch">
+                    GET IN TOUCH
+                </span>
+
+                <h2 data-i18n="contact-title">Come Visit Us</h2>
+
+                <p data-i18n="contact-description">
+                    We would love to welcome you.
+                </p>
+            </div>
+
+            <div class="contact-grid">
+                <div class="contact-card">
+                    <span>⌖</span>
+                    <h3 data-i18n="address">Address</h3>
+                    <p id="store-address">Your restaurant address</p>
+                </div>
+
+                <div class="contact-card">
+                    <span>☎</span>
+                    <h3 data-i18n="phone">Phone</h3>
+                    <a id="store-phone" href="tel:+212600000000">
+                        +212 600 000 000
+                    </a>
+                </div>
+
+                <div class="contact-card">
+                    <span>◷</span>
+                    <h3 data-i18n="opening-hours">Opening Hours</h3>
+                    <p id="store-hours">Every day: 10:00 - 23:00</p>
+                </div>
+            </div>
+
+            <div class="contact-actions">
+                <a
+                    href="https://wa.me/212600000000"
+                    class="whatsapp-button"
+                    id="contact-whatsapp"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <span>◉</span>
+                    <span data-i18n="contact-whatsapp">Contact us on WhatsApp</span>
+                </a>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <div class="footer-brand">
+                <span class="brand-name" id="footer-store-name">MAISON</span>
+                <p id="footer-description">
+                    Good food brings people together.
+                </p>
+            </div>
+
+            <div class="footer-links">
+                <a href="#home" data-i18n="home">Home</a>
+                <a href="#menu" data-i18n="menu">Menu</a>
+                <a href="#about" data-i18n="about">About</a>
+                <a href="#contact" data-i18n="contact">Contact</a>
+            </div>
+
+            <p class="copyright">
+                © <span id="current-year"></span>
+                <span id="copyright-store-name">MAISON</span>.
+                <span data-i18n="rights">All rights reserved.</span>
+            </p>
+        </div>
+    </footer>
+
+    <!-- CART OVERLAY -->
+    <div class="cart-overlay" id="cart-overlay"></div>
+
+    <!-- CART DRAWER -->
+    <aside class="cart-drawer" id="cart-drawer"
+        aria-label="Shopping cart" aria-hidden="true">
+
+        <div class="cart-header">
+            <h2 data-i18n="your-cart">Your Cart</h2>
+
+            <button type="button" id="close-cart"
+                class="close-button" aria-label="Close cart">
+                ×
+            </button>
+        </div>
+
+        <div class="cart-items" id="cart-items">
+            <p class="empty-cart" data-i18n="empty-cart">
+                Your cart is empty.
+            </p>
+        </div>
+
+        <div class="cart-footer">
+            <div class="cart-total-row">
+                <span data-i18n="total">Total</span>
+                <strong id="cart-total">0 MAD</strong>
+            </div>
+
+            <button type="button" class="primary-button checkout-button"
+                id="checkout-button" disabled data-i18n="checkout">
+                Continue to Order
+            </button>
+
+            <button type="button" class="clear-cart-button"
+                id="clear-cart" data-i18n="clear-cart">
+                Clear Cart
+            </button>
+        </div>
+
+    </aside>
+
+    <!-- PRODUCT DETAILS MODAL -->
+    <div class="modal-overlay" id="product-modal" aria-hidden="true">
+        <div class="modal-content product-modal-content" role="dialog"
+            aria-modal="true" aria-labelledby="modal-product-name">
+
+            <button type="button" class="close-button modal-close"
+                data-close-modal="product-modal" aria-label="Close">
+                ×
+            </button>
+
+            <img id="modal-product-image" src="" alt="">
+
+            <div class="modal-product-info">
+                <span id="modal-product-category"></span>
+                <h2 id="modal-product-name"></h2>
+                <p id="modal-product-description"></p>
+                <strong id="modal-product-price"></strong>
+
+                <button type="button" class="primary-button"
+                    id="modal-add-to-cart" data-i18n="add-to-cart">
+                    Add to Cart
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- CHECKOUT MODAL -->
+    <div class="modal-overlay" id="checkout-modal" aria-hidden="true">
+        <div class="modal-content checkout-modal-content" role="dialog"
+            aria-modal="true" aria-labelledby="checkout-title">
+
+            <button type="button" class="close-button modal-close"
+                data-close-modal="checkout-modal" aria-label="Close">
+                ×
+            </button>
+
+            <div class="section-heading">
+                <h2 id="checkout-title" data-i18n="complete-order">
+                    Complete Your Order
+                </h2>
+
+                <p data-i18n="customer-details">
+                    Enter your details to place your order.
+                </p>
+            </div>
+
+            <form id="checkout-form">
+
+                <label for="customer-name" data-i18n="full-name">
+                    Full Name
+                </label>
+                <input
+                    type="text"
+                    id="customer-name"
+                    name="name"
+                    placeholder="Your full name"
+                    required
+                    maxlength="100"
+                    autocomplete="name"
+                >
+
+                <label for="customer-phone" data-i18n="your-phone">
+                    Phone Number
+                </label>
+                <input
+                    type="tel"
+                    id="customer-phone"
+                    name="phone"
+                    placeholder="Your phone number"
+                    required
+                    maxlength="25"
+                    autocomplete="tel"
+                >
+
+                <label for="customer-address" data-i18n="delivery-address">
+                    Delivery Address
+                </label>
+                <textarea
+                    id="customer-address"
+                    name="address"
+                    placeholder="Your delivery address"
+                    required
+                    maxlength="500"
+                    autocomplete="street-address"
+                    rows="3"
+                ></textarea>
+
+                <label for="order-notes" data-i18n="order-notes">
+                    Additional Notes (Optional)
+                </label>
+                <textarea
+                    id="order-notes"
+                    name="notes"
+                    placeholder="Any special instructions?"
+                    maxlength="500"
+                    rows="2"
+                ></textarea>
+
+                <div class="checkout-summary">
+                    <span data-i18n="order-total">Order Total</span>
+                    <strong id="checkout-total">0 MAD</strong>
+                </div>
+
+                <button type="submit" class="primary-button"
+                    id="place-order-button" data-i18n="place-order">
+                    Place Order via WhatsApp
+                </button>
+
+                <p class="checkout-note" data-i18n="whatsapp-note">
+                    Your order details will be prepared for WhatsApp.
+                </p>
+
+            </form>
+        </div>
+    </div>
+
+    <!-- NOTIFICATION -->
+    <div class="toast-message" id="toast-message"
+        role="status" aria-live="polite"></div>
+
+</body>
+</html>
