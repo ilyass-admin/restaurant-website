@@ -2433,6 +2433,8 @@ async function startAdmin() {
     const loginScreen = getElement("login-screen");
     const loginError = getElement("login-error");
     const loginForm = getElement("login-form");
+    const recoveryScreen = getElement("password-recovery-screen");
+    const recoveryForm = getElement("password-recovery-form");
 
     if (!window.supabase || !window.supabase.createClient) {
         if (loginError) {
@@ -2448,7 +2450,54 @@ async function startAdmin() {
         return;
     }
 
+    let isPasswordRecovery = false;
+
+    function showRecoveryScreen() {
+        isPasswordRecovery = true;
+
+        if (loginScreen) {
+            loginScreen.style.display = "none";
+        }
+
+        if (recoveryScreen) {
+            recoveryScreen.style.display = "flex";
+        }
+    }
+
+    // Detect password recovery link
+    const hashParams = new URLSearchParams(
+        window.location.hash.substring(1)
+    );
+
+    const queryParams = new URLSearchParams(
+        window.location.search
+    );
+
+    const isRecoveryLink =
+        hashParams.get("type") === "recovery" ||
+        queryParams.get("type") === "recovery";
+
+    const isAuthCallback =
+        isRecoveryLink ||
+        hashParams.has("access_token") ||
+        queryParams.has("code");
+
+    if (isRecoveryLink) {
+        showRecoveryScreen();
+    }
+
+    // Listen for Supabase password recovery
+    supabaseClient.auth.onAuthStateChange(
+        async (event, session) => {
+            if (event === "PASSWORD_RECOVERY") {
+                showRecoveryScreen();
+            }
+        }
+    );
+
     async function openDashboard(user) {
+        if (isPasswordRecovery) return;
+
         currentUser = user;
 
         const { data, error } = await supabaseClient
@@ -2477,6 +2526,7 @@ async function startAdmin() {
         await initializeAdmin();
     }
 
+    // Check existing session
     const { data: sessionData, error: sessionError } =
         await supabaseClient.auth.getSession();
 
@@ -2487,14 +2537,13 @@ async function startAdmin() {
         return;
     }
 
-    if (sessionData.session) {
+    if (sessionData.session && !isAuthCallback) {
         await openDashboard(sessionData.session.user);
-    } else if (loginScreen) {
+    } else if (!isRecoveryLink && loginScreen) {
         loginScreen.style.display = "flex";
     }
 
-    /* LOGIN */
-
+    // LOGIN
     if (loginForm) {
         loginForm.addEventListener("submit", async function(event) {
             event.preventDefault();
@@ -2502,7 +2551,8 @@ async function startAdmin() {
             const email = getElement("login-email").value.trim();
             const password = getElement("login-password").value;
 
-            const button = loginForm.querySelector("button[type='submit']");
+            const button =
+                loginForm.querySelector("button[type='submit']");
 
             if (loginError) {
                 loginError.textContent = "";
@@ -2512,18 +2562,13 @@ async function startAdmin() {
             if (button) button.disabled = true;
 
             try {
-                const { data, error } = await supabaseClient.auth
-                    .signInWithPassword({
+                const { data, error } =
+                    await supabaseClient.auth.signInWithPassword({
                         email,
                         password
                     });
 
-                if (error) {
-                    if (loginError) {
-                        loginError.textContent = error.message;
-                    }
-                    return;
-                }
+                if (error) throw error;
 
                 await openDashboard(data.user);
 
@@ -2531,8 +2576,7 @@ async function startAdmin() {
                 console.error("Login error:", error);
 
                 if (loginError) {
-                    loginError.textContent =
-                        "An unexpected login error occurred.";
+                    loginError.textContent = error.message;
                 }
 
             } finally {
@@ -2541,8 +2585,7 @@ async function startAdmin() {
         });
     }
 
-    /* FORGOT PASSWORD */
-
+    // FORGOT PASSWORD
     const forgotPasswordButton =
         getElement("forgot-password-link");
 
@@ -2588,7 +2631,6 @@ async function startAdmin() {
                 console.error("Password reset error:", error);
 
                 if (loginError) {
-                    loginError.style.color = "red";
                     loginError.textContent = error.message;
                 }
 
@@ -2597,27 +2639,8 @@ async function startAdmin() {
             }
         });
     }
-}
-/* PASSWORD RECOVERY */
 
-    supabaseClient.auth.onAuthStateChange((event, session) => {
-        if (event === "PASSWORD_RECOVERY") {
-            const recoveryScreen =
-                getElement("password-recovery-screen");
-
-            if (loginScreen) {
-                loginScreen.style.display = "none";
-            }
-
-            if (recoveryScreen) {
-                recoveryScreen.style.display = "flex";
-            }
-        }
-    });
-
-    const recoveryForm =
-        getElement("password-recovery-form");
-
+    // PASSWORD RECOVERY FORM
     if (recoveryForm) {
         recoveryForm.addEventListener("submit", async function(event) {
             event.preventDefault();
@@ -2637,14 +2660,18 @@ async function startAdmin() {
             }
 
             if (newPassword.length < 8) {
-                recoveryError.textContent =
-                    "Password must contain at least 8 characters.";
+                if (recoveryError) {
+                    recoveryError.textContent =
+                        "Password must contain at least 8 characters.";
+                }
                 return;
             }
 
             if (newPassword !== confirmPassword) {
-                recoveryError.textContent =
-                    "Passwords do not match.";
+                if (recoveryError) {
+                    recoveryError.textContent =
+                        "Passwords do not match.";
+                }
                 return;
             }
 
@@ -2661,6 +2688,10 @@ async function startAdmin() {
 
                 if (error) throw error;
 
+                await supabaseClient.auth.signOut();
+
+                isPasswordRecovery = false;
+
                 if (recoveryError) {
                     recoveryError.style.color = "green";
                     recoveryError.textContent =
@@ -2668,6 +2699,14 @@ async function startAdmin() {
                 }
 
                 recoveryForm.reset();
+
+                if (recoveryScreen) {
+                    recoveryScreen.style.display = "none";
+                }
+
+                if (loginScreen) {
+                    loginScreen.style.display = "flex";
+                }
 
             } catch (error) {
                 console.error("Password update error:", error);
@@ -2682,6 +2721,9 @@ async function startAdmin() {
             }
         });
     }
+}
+
+  
 /* START */
 
 if (document.readyState === "loading") {
