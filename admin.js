@@ -2598,7 +2598,90 @@ async function startAdmin() {
         });
     }
 }
+/* PASSWORD RECOVERY */
 
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+            const recoveryScreen =
+                getElement("password-recovery-screen");
+
+            if (loginScreen) {
+                loginScreen.style.display = "none";
+            }
+
+            if (recoveryScreen) {
+                recoveryScreen.style.display = "flex";
+            }
+        }
+    });
+
+    const recoveryForm =
+        getElement("password-recovery-form");
+
+    if (recoveryForm) {
+        recoveryForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const newPassword =
+                getElement("recovery-new-password").value;
+
+            const confirmPassword =
+                getElement("recovery-confirm-password").value;
+
+            const recoveryError =
+                getElement("recovery-error");
+
+            if (recoveryError) {
+                recoveryError.textContent = "";
+                recoveryError.style.color = "red";
+            }
+
+            if (newPassword.length < 8) {
+                recoveryError.textContent =
+                    "Password must contain at least 8 characters.";
+                return;
+            }
+
+            if (newPassword !== confirmPassword) {
+                recoveryError.textContent =
+                    "Passwords do not match.";
+                return;
+            }
+
+            const button =
+                recoveryForm.querySelector("button[type='submit']");
+
+            if (button) button.disabled = true;
+
+            try {
+                const { error } =
+                    await supabaseClient.auth.updateUser({
+                        password: newPassword
+                    });
+
+                if (error) throw error;
+
+                if (recoveryError) {
+                    recoveryError.style.color = "green";
+                    recoveryError.textContent =
+                        "Password updated successfully. You can now log in.";
+                }
+
+                recoveryForm.reset();
+
+            } catch (error) {
+                console.error("Password update error:", error);
+
+                if (recoveryError) {
+                    recoveryError.style.color = "red";
+                    recoveryError.textContent = error.message;
+                }
+
+            } finally {
+                if (button) button.disabled = false;
+            }
+        });
+    }
 /* START */
 
 if (document.readyState === "loading") {
