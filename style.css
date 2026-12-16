@@ -1334,3 +1334,17 @@ select:focus-visible {
         display: none !important;
     }
 }
+/* PREMIUM RESTAURANT MENU BACKGROUND */
+
+.menu-section {
+    position: relative;
+    isolation: isolate;
+    background:
+        radial-gradient(circle at 10% 15%, rgba(197, 155, 85, 0.10), transparent 28%),
+        radial-gradient(circle at 90% 80%, rgba(167, 124, 56, 0.08), transparent 30%),
+        linear-gradient(135deg, #fbf7ef, #f3ecdf);
+    border-radius: 24px;
+    margin-top: 35px;
+    margin-bottom: 35px;
+    box-shadow: 0 12px 35px rgba(80, 60, 30, 0.06);
+}
