@@ -641,10 +641,10 @@
 
 </div>
 
-                   <div class="settings-card">
+             <div class="settings-card">
 
     <h3>Loyalty & Rewards</h3>
-    <p>Allow customers to collect loyalty points and redeem rewards.</p>
+    <p>Control how customers earn points and redeem rewards.</p>
 
     <div class="form-group">
         <label for="setting-loyalty-enabled">
@@ -654,6 +654,59 @@
         <select id="setting-loyalty-enabled">
             <option value="false">Disabled</option>
             <option value="true">Enabled</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="setting-loyalty-points-per-order">
+            Points earned per completed order
+        </label>
+
+        <input
+            type="number"
+            id="setting-loyalty-points-per-order"
+            min="0"
+            step="1"
+            value="1"
+        >
+    </div>
+
+    <div class="form-group">
+        <label for="setting-loyalty-reward-points">
+            Points required for a reward
+        </label>
+
+        <input
+            type="number"
+            id="setting-loyalty-reward-points"
+            min="1"
+            step="1"
+            value="10"
+        >
+    </div>
+
+    <div class="form-group">
+        <label for="setting-loyalty-reward-discount">
+            Discount value (MAD)
+        </label>
+
+        <input
+            type="number"
+            id="setting-loyalty-reward-discount"
+            min="0"
+            step="0.01"
+            value="10"
+        >
+    </div>
+
+    <div class="form-group">
+        <label for="setting-loyalty-rewards-enabled">
+            Enable Rewards
+        </label>
+
+        <select id="setting-loyalty-rewards-enabled">
+            <option value="true">Enabled</option>
+            <option value="false">Disabled</option>
         </select>
     </div>
 
