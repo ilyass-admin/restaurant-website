@@ -1878,15 +1878,17 @@ async function submitProductReview(event) {
             showReviewFormMessage(error.message, "error");
             return;
         }
+form.reset();
 
-        form.reset();
-        selectedReviewRating = 0;
-        renderReviewRatingButtons();
+selectedReviewRating = 0;
 
-        showReviewFormMessage(
-            getText("review-success"),
-            "success"
-        );
+showReviewFormMessage(
+    getText("review-success"),
+    "success"
+);
+
+renderReviewRatingButtons();
+       
 
     } catch (error) {
         console.error("Submit product review error:", error);
