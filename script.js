@@ -2527,6 +2527,7 @@ async function showReceiptPage(token) {
         }
 
         const items = Array.isArray(data.items) ? data.items : [];
+        const loyalty = data.loyalty || {};
 
         const itemRows = items.map(item => {
             const quantity = Number(item.quantity) || 0;
@@ -2546,6 +2547,63 @@ async function showReceiptPage(token) {
                 </tr>
             `;
         }).join("");
+
+        let loyaltySection = "";
+
+        if (loyalty.enabled) {
+            const pointsEarned = Number(loyalty.points_earned) || 0;
+            const pointsBalance = Number(loyalty.points_balance) || 0;
+            const rewardPoints = Number(loyalty.reward_points) || 10;
+            const rewardDiscount = Number(loyalty.reward_discount) || 10;
+
+            loyaltySection = `
+                <section style="
+                    margin-top:25px;
+                    padding:20px;
+                    background:#f8f7f2;
+                    border:1px solid #e8e3d5;
+                    border-radius:12px;
+                ">
+                    <h2 style="margin-top:0;text-align:center;">
+                        Loyalty Rewards
+                    </h2>
+
+                    ${
+                        data.status === "Delivered"
+                        ? `
+                            <p style="text-align:center;">
+                                Points earned from this order:
+                                <strong>+${pointsEarned}</strong>
+                            </p>
+                        `
+                        : `
+                            <p style="text-align:center;color:#777;">
+                                Points will be added after your order is delivered.
+                            </p>
+                        `
+                    }
+
+                    <p style="text-align:center;font-size:22px;">
+                        <strong>${pointsBalance}</strong>
+                        <br>
+                        <span style="font-size:13px;color:#666;">
+                            Your total points balance
+                        </span>
+                    </p>
+
+                    ${
+                        loyalty.rewards_enabled
+                        ? `
+                            <p style="text-align:center;margin-bottom:0;">
+                                Collect ${rewardPoints} points to receive
+                                ${escapeHTML(formatPrice(rewardDiscount))} discount.
+                            </p>
+                        `
+                        : ""
+                    }
+                </section>
+            `;
+        }
 
         document.body.innerHTML = `
             <main style="
@@ -2610,6 +2668,8 @@ async function showReceiptPage(token) {
                     <h2 style="text-align:right;margin-top:25px;">
                         Total: ${escapeHTML(formatPrice(data.total))}
                     </h2>
+
+                    ${loyaltySection}
 
                     <p style="
                         text-align:center;
