@@ -2115,7 +2115,11 @@ function applySettingsToForm() {
         "setting-about-title": settings.aboutTitle,
         "setting-about-image": settings.aboutImage,
         "setting-about-description": settings.aboutDescription,
-        "setting-footer-description": settings.footerDescription
+        "setting-footer-description": settings.footerDescription,
+        "setting-instagram": settings.instagram,
+        "setting-facebook": settings.facebook,
+        "setting-tiktok": settings.tiktok,
+        "setting-youtube": settings.youtube
     };
 
     Object.entries(fields).forEach(([id, value]) => {
@@ -2124,10 +2128,6 @@ function applySettingsToForm() {
         if (element) {
             element.value = value ?? "";
         }
-       "setting-instagram": settings.instagram,
-"setting-facebook": settings.facebook,
-"setting-tiktok": settings.tiktok,
-"setting-youtube": settings.youtube
     });
 }
 
