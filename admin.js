@@ -1239,10 +1239,15 @@ async function loadProductReviewsFromSupabase() {
             ? "Approved"
             : "Pending";
 
-        const action = review.is_approved
-            ? "Approved"
-            : `<button type="button" data-review-approve="${safe(review.id)}">Approve</button>`;
-
+const action = `
+    ${review.is_approved
+        ? "Approved"
+        : `<button type="button" data-review-approve="${safe(review.id)}">Approve</button>`
+    }
+    <button type="button" data-review-delete="${safe(review.id)}">
+        Delete
+    </button>
+`;
         return `
             <tr>
                 <td>${safe(date)}</td>
@@ -1274,7 +1279,28 @@ async function approveProductReview(reviewId) {
     showToast("Review approved successfully.");
     await loadProductReviewsFromSupabase();
 }
+async function deleteProductReview(reviewId) {
+    if (!reviewId || !currentRestaurantId) return;
 
+    const confirmed = confirm("Are you sure you want to delete this review?");
+
+    if (!confirmed) return;
+
+    const { error } = await supabaseClient
+        .from("product_reviews")
+        .delete()
+        .eq("id", reviewId)
+        .eq("restaurant_id", currentRestaurantId);
+
+    if (error) {
+        console.error("Review deletion error:", error);
+        showToast("Could not delete review.");
+        return;
+    }
+
+    showToast("Review deleted successfully.");
+    await loadProductReviewsFromSupabase();
+}
 /* UPDATE ORDER STATUS */
 
 async function updateOrderStatus(orderId, newStatus) {
@@ -2390,9 +2416,15 @@ getElement("reviews-table-body")?.addEventListener("click", event => {
 
     if (approveButton) {
         approveProductReview(approveButton.dataset.reviewApprove);
+        return;
+    }
+
+    const deleteButton = event.target.closest("[data-review-delete]");
+
+    if (deleteButton) {
+        deleteProductReview(deleteButton.dataset.reviewDelete);
     }
 });
-
     /* ORDER DETAILS CLOSE */
 
     getElement("close-order-details")?.addEventListener("click", () => {
