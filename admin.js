@@ -32,9 +32,9 @@ const defaultSettings = {
     hours: "Every day: 10:00 - 23:00",
     currency: "MAD",
     currencyPosition: "after",
-    footerDescription: "Good food brings people together."
+   footerDescription: "Good food brings people together.",
+loyaltyEnabled: false
 };
-
 /* STATE */
 
 let products = [];
@@ -427,7 +427,8 @@ async function loadLocalSettings() {
         instagram: data.instagram || "",
         facebook: data.facebook || "",
         tiktok: data.tiktok || "",
-        youtube: data.youtube || ""
+        youtube: data.youtube || "",
+        loyaltyEnabled: data.loyalty_enabled === true
     };
 
     saveSettings();
@@ -2155,6 +2156,12 @@ function applySettingsToForm() {
             element.value = value ?? "";
         }
     });
+
+    const loyaltyInput = getElement("setting-loyalty-enabled");
+
+    if (loyaltyInput) {
+        loyaltyInput.value = settings.loyaltyEnabled ? "true" : "false";
+    }
 }
 
 /* SAVE SETTINGS */
@@ -2162,29 +2169,29 @@ function applySettingsToForm() {
 async function handleSettingsSubmit(event) {
     event.preventDefault();
 
-    const fields = {
-        name: "setting-name",
-        logo: "setting-logo",
-        phone: "setting-phone",
-        whatsapp: "setting-whatsapp",
-        address: "setting-address",
-        hours: "setting-hours",
-        currency: "setting-currency",
-        currencyPosition: "setting-currency-position",
-        announcement: "setting-announcement",
-        heroEyebrow: "setting-hero-eyebrow",
-        heroTitle: "setting-hero-title",
-        heroDescription: "setting-hero-description",
-        heroImage: "setting-hero-image",
-        aboutTitle: "setting-about-title",
-        aboutImage: "setting-about-image",
-        aboutDescription: "setting-about-description",
-        footerDescription: "setting-footer-description",
-        instagram: "setting-instagram",
-        facebook: "setting-facebook",
-        tiktok: "setting-tiktok",
-        youtube: "setting-youtube"
-    };
+  const fields = {
+    name: "setting-name",
+    logo: "setting-logo",
+    phone: "setting-phone",
+    whatsapp: "setting-whatsapp",
+    address: "setting-address",
+    hours: "setting-hours",
+    currency: "setting-currency",
+    currencyPosition: "setting-currency-position",
+    announcement: "setting-announcement",
+    heroEyebrow: "setting-hero-eyebrow",
+    heroTitle: "setting-hero-title",
+    heroDescription: "setting-hero-description",
+    heroImage: "setting-hero-image",
+    aboutTitle: "setting-about-title",
+    aboutImage: "setting-about-image",
+    aboutDescription: "setting-about-description",
+    footerDescription: "setting-footer-description",
+    instagram: "setting-instagram",
+    facebook: "setting-facebook",
+    tiktok: "setting-tiktok",
+    youtube: "setting-youtube"
+};
 
     const updatedSettings = { ...settings };
 
@@ -2195,7 +2202,10 @@ async function handleSettingsSubmit(event) {
             updatedSettings[key] = element.value.trim();
         }
     });
+const loyaltyInput = getElement("setting-loyalty-enabled");
 
+updatedSettings.loyaltyEnabled =
+    loyaltyInput ? loyaltyInput.value === "true" : false;
     const slugInput = getElement("setting-slug");
     const newSlug = normalizeSlug(slugInput?.value);
 
@@ -2230,8 +2240,9 @@ async function handleSettingsSubmit(event) {
         instagram: updatedSettings.instagram,
         facebook: updatedSettings.facebook,
         tiktok: updatedSettings.tiktok,
-        youtube: updatedSettings.youtube,
-        slug: newSlug
+       youtube: updatedSettings.youtube,
+loyalty_enabled: updatedSettings.loyaltyEnabled,
+slug: newSlug
     };
 
     try {
