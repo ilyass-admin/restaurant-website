@@ -2663,6 +2663,7 @@ getElement("reviews-table-body")?.addEventListener("click", event => {
 ========================================= */
 
 async function startAdmin() {
+   alert("ADMIN JAVASCRIPT IS WORKING");
     const loginScreen = getElement("login-screen");
     const loginError = getElement("login-error");
     const loginForm = getElement("login-form");
