@@ -744,7 +744,6 @@ function showToast(message) {
 }
 
 /* STORE SETTINGS */
-
 function applyStoreSettings() {
     document.title = `${settings.name} | Restaurant`;
 
@@ -810,6 +809,39 @@ function applyStoreSettings() {
 
     if (footerDescription) {
         footerDescription.textContent = settings.footerDescription;
+    }
+
+    // SOCIAL MEDIA LINKS
+
+    const socialLinks = {
+        instagram: "social-instagram",
+        facebook: "social-facebook",
+        tiktok: "social-tiktok",
+        youtube: "social-youtube"
+    };
+
+    let hasSocialLinks = false;
+
+    Object.entries(socialLinks).forEach(([key, id]) => {
+        const link = getElement(id);
+        if (!link) return;
+
+        const url = String(settings[key] || "").trim();
+
+        if (url) {
+            link.href = url;
+            link.hidden = false;
+            hasSocialLinks = true;
+        } else {
+            link.removeAttribute("href");
+            link.hidden = true;
+        }
+    });
+
+    const socialContainer = getElement("footer-social-links");
+
+    if (socialContainer) {
+        socialContainer.hidden = !hasSocialLinks;
     }
 }
 
