@@ -376,6 +376,10 @@ async function handleChangePassword(event) {
 
 /* SETTINGS */
 
+function saveSettings() {
+    return saveStorage(SETTINGS_KEY, settings);
+}
+
 async function loadLocalSettings() {
     const { data, error } = await supabaseClient
         .from("restaurants")
@@ -404,40 +408,38 @@ async function loadLocalSettings() {
     saveStorage(SLUG_KEY, currentRestaurantSlug);
 
     console.log("ADMIN RESTAURANT SLUG:", currentRestaurantSlug);
-settings = {
-    ...defaultSettings,
-    name: data.name || defaultSettings.name,
-    logo: data.logo || defaultSettings.logo,
-    phone: data.phone || "",
-    whatsapp: data.whatsapp || "",
-    address: data.address || "",
-    hours: data.hours || "",
-    currency: data.currency || defaultSettings.currency,
-    currencyPosition: data.currency_position || "right",
-    announcement: data.announcement || "",
-    heroEyebrow: data.hero_eyebrow || "",
-    heroTitle: data.hero_title || "",
-    heroDescription: data.hero_description || "",
-    heroImage: data.hero_image || "",
-    aboutTitle: data.about_title || "",
-    aboutImage: data.about_image || "",
-    aboutDescription: data.about_description || "",
-    footerDescription: data.footer_description || "",
-    instagram: data.instagram || "",
-    facebook: data.facebook || "",
-    tiktok: data.tiktok || "",
-    youtube: data.youtube || "",
 
-    loyaltyEnabled: data.loyalty_enabled === true,
-    loyaltyPointsPerOrder: data.loyalty_points_per_order ?? 1,
-    loyaltyRewardPoints: data.loyalty_reward_points ?? 10,
-    loyaltyRewardDiscount: data.loyalty_reward_discount ?? 10,
-    loyaltyRewardsEnabled: data.loyalty_rewards_enabled !== false
-};
+    settings = {
+        ...defaultSettings,
+        name: data.name || defaultSettings.name,
+        logo: data.logo || defaultSettings.logo,
+        phone: data.phone || "",
+        whatsapp: data.whatsapp || "",
+        address: data.address || "",
+        hours: data.hours || "",
+        currency: data.currency || defaultSettings.currency,
+        currencyPosition: data.currency_position || defaultSettings.currencyPosition,
+        announcement: data.announcement || "",
+        heroEyebrow: data.hero_eyebrow || "",
+        heroTitle: data.hero_title || "",
+        heroDescription: data.hero_description || "",
+        heroImage: data.hero_image || "",
+        aboutTitle: data.about_title || "",
+        aboutImage: data.about_image || "",
+        aboutDescription: data.about_description || "",
+        footerDescription: data.footer_description || "",
+        instagram: data.instagram || "",
+        facebook: data.facebook || "",
+        tiktok: data.tiktok || "",
+        youtube: data.youtube || "",
+        loyaltyEnabled: data.loyalty_enabled === true,
+        loyaltyPointsPerOrder: data.loyalty_points_per_order ?? 1,
+        loyaltyRewardPoints: data.loyalty_reward_points ?? 10,
+        loyaltyRewardDiscount: data.loyalty_reward_discount ?? 10,
+        loyaltyRewardsEnabled: data.loyalty_rewards_enabled !== false
+    };
 
-saveSettings();
-function saveSettings() {
-    return saveStorage(SETTINGS_KEY, settings);
+    saveSettings();
 }
 /* =========================================
    ACCOUNT SETTINGS
