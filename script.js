@@ -3,7 +3,7 @@
 /* =========================================
    RESTAURANT WEBSITE
    MULTI-RESTAURANT STOREFRONT
-   STORE QR + ORDER QR + PRIVATE RECEIPT
+   STORE QR + ORDER QR + PRIVATE RECEIPTf
    PRODUCT REVIEWS
 ========================================= */
 
@@ -1813,7 +1813,6 @@ async function submitProductReview(event) {
     if (reviewModalSubmitting) return;
 
     const form = getElement("product-review-form");
-    const messageBox = getElement("review-form-message");
     const submitButton = getElement("review-submit-button");
 
     if (!form || !form.reportValidity()) return;
@@ -1821,61 +1820,38 @@ async function submitProductReview(event) {
     const product = getProductById(activeReviewProductId);
 
     if (
-        !product
-        || !isValidUUID(product.id)
-        || !isValidUUID(currentRestaurantId)
+        !product ||
+        !isValidUUID(product.id) ||
+        !isValidUUID(currentRestaurantId)
     ) {
-        showReviewFormMessage(
-            getText("review-error"),
-            "error"
-        );
+        showReviewFormMessage(getText("review-error"), "error");
         return;
     }
 
-    const customerName = getElement(
-        "review-customer-name"
-    )?.value.trim() || "";
-
-    const reviewText = getElement(
-        "review-customer-text"
-    )?.value.trim() || "";
+    const customerName = getElement("review-customer-name")?.value.trim() || "";
+    const reviewText = getElement("review-customer-text")?.value.trim() || "";
 
     if (!customerName) {
-        showReviewFormMessage(
-            getText("review-name-required"),
-            "error"
-        );
+        showReviewFormMessage(getText("review-name-required"), "error");
         return;
     }
 
     if (!reviewText) {
-        showReviewFormMessage(
-            getText("review-text-required"),
-            "error"
-        );
+        showReviewFormMessage(getText("review-text-required"), "error");
         return;
     }
 
     if (
-        !Number.isInteger(selectedReviewRating)
-        || selectedReviewRating < 1
-        || selectedReviewRating > 5
+        !Number.isInteger(selectedReviewRating) ||
+        selectedReviewRating < 1 ||
+        selectedReviewRating > 5
     ) {
-        showReviewFormMessage(
-            getText("review-rating-required"),
-            "error"
-        );
+        showReviewFormMessage(getText("review-rating-required"), "error");
         return;
     }
 
-    if (
-        typeof supabaseClient === "undefined"
-        || !supabaseClient
-    ) {
-        showReviewFormMessage(
-            getText("reviews-unavailable"),
-            "error"
-        );
+    if (!supabaseClient) {
+        showReviewFormMessage(getText("reviews-unavailable"), "error");
         return;
     }
 
@@ -1887,28 +1863,21 @@ async function submitProductReview(event) {
     }
 
     try {
-      const { data, error } = await supabaseClient
-    .from("product_reviews")
-    .insert({
-        product_id: product.id,
-        restaurant_id: currentRestaurantId,
-        customer_name: customerName,
-        rating: selectedReviewRating,
-        review_text: reviewText
-    })
-    .select();
+        const { error } = await supabaseClient
+            .from("product_reviews")
+            .insert({
+                product_id: product.id,
+                restaurant_id: currentRestaurantId,
+                customer_name: customerName,
+                rating: selectedReviewRating,
+                review_text: reviewText
+            });
 
-if (error) {
-    console.error("PRODUCT REVIEW INSERT ERROR:", error);
-    console.error("ERROR MESSAGE:", error.message);
-    console.error("ERROR CODE:", error.code);
-    console.error("ERROR DETAILS:", error.details);
-    console.error("ERROR HINT:", error.hint);
-    showReviewFormMessage(error.message, "error");
-    return;
-}
-
-        if (error) throw error;
+        if (error) {
+            console.error("PRODUCT REVIEW INSERT ERROR:", error);
+            showReviewFormMessage(error.message, "error");
+            return;
+        }
 
         form.reset();
         selectedReviewRating = 0;
