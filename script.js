@@ -1887,15 +1887,26 @@ async function submitProductReview(event) {
     }
 
     try {
-        const { error } = await supabaseClient
-            .from("product_reviews")
-            .insert({
-                product_id: product.id,
-                restaurant_id: currentRestaurantId,
-                customer_name: customerName,
-                rating: selectedReviewRating,
-                review_text: reviewText
-            });
+      const { data, error } = await supabaseClient
+    .from("product_reviews")
+    .insert({
+        product_id: product.id,
+        restaurant_id: currentRestaurantId,
+        customer_name: customerName,
+        rating: selectedReviewRating,
+        review_text: reviewText
+    })
+    .select();
+
+if (error) {
+    console.error("PRODUCT REVIEW INSERT ERROR:", error);
+    console.error("ERROR MESSAGE:", error.message);
+    console.error("ERROR CODE:", error.code);
+    console.error("ERROR DETAILS:", error.details);
+    console.error("ERROR HINT:", error.hint);
+    showReviewFormMessage(error.message, "error");
+    return;
+}
 
         if (error) throw error;
 
