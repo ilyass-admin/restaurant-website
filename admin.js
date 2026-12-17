@@ -441,161 +441,7 @@ async function loadLocalSettings() {
 
     saveSettings();
 }
-/* =========================================
-   ACCOUNT SETTINGS
-========================================= */
 
-function loadAccountSettings() {
-    const emailInput = getElement("account-current-email");
-
-    if (emailInput) {
-        emailInput.value = currentUser?.email || "";
-    }
-}
-
-/* CHANGE EMAIL */
-
-async function handleChangeEmail(event) {
-    event.preventDefault();
-
-    const form = getElement("change-email-form");
-    const newEmail = getElement("account-new-email")?.value.trim().toLowerCase();
-    const password = getElement("account-email-password")?.value;
-    const button = form?.querySelector("button[type='submit']");
-
-    if (!currentUser?.email || !newEmail || !password) {
-        showToast("Please complete all email fields.");
-        return;
-    }
-
-    if (newEmail === currentUser.email.toLowerCase()) {
-        showToast("New email is the same as your current email.");
-        return;
-    }
-
-    if (button) button.disabled = true;
-
-    try {
-        const { error: verifyError } =
-            await supabaseClient.auth.signInWithPassword({
-                email: currentUser.email,
-                password
-            });
-
-        if (verifyError) {
-            showToast("Current password is incorrect.");
-            return;
-        }
-
-        const { data, error } =
-            await supabaseClient.auth.updateUser({
-                email: newEmail
-            });
-
-        if (error) {
-            showToast("Could not update email: " + error.message);
-            return;
-        }
-
-        if (data?.user) currentUser = data.user;
-
-        form.reset();
-        loadAccountSettings();
-
-        showToast(
-            "Email update requested. Check your inbox to confirm the new email."
-        );
-
-    } catch (error) {
-        console.error("Email update error:", error);
-        showToast("Could not update email.");
-
-    } finally {
-        if (button) button.disabled = false;
-    }
-}
-
-/* CHANGE PASSWORD */
-
-async function handleChangePassword(event) {
-    event.preventDefault();
-
-    const form = getElement("change-password-form");
-
-    const currentPassword =
-        getElement("account-password-current")?.value;
-
-    const newPassword =
-        getElement("account-password-new")?.value;
-
-    const confirmPassword =
-        getElement("account-password-confirm")?.value;
-
-    const button = form?.querySelector("button[type='submit']");
-
-    if (
-        !currentUser?.email ||
-        !currentPassword ||
-        !newPassword ||
-        !confirmPassword
-    ) {
-        showToast("Please complete all password fields.");
-        return;
-    }
-
-    if (newPassword.length < 8) {
-        showToast("New password must contain at least 8 characters.");
-        return;
-    }
-
-    if (newPassword !== confirmPassword) {
-        showToast("New passwords do not match.");
-        return;
-    }
-
-    if (newPassword === currentPassword) {
-        showToast("New password must be different.");
-        return;
-    }
-
-    if (button) button.disabled = true;
-
-    try {
-        const { error: verifyError } =
-            await supabaseClient.auth.signInWithPassword({
-                email: currentUser.email,
-                password: currentPassword
-            });
-
-        if (verifyError) {
-            showToast("Current password is incorrect.");
-            return;
-        }
-
-        const { data, error } =
-            await supabaseClient.auth.updateUser({
-                password: newPassword
-            });
-
-        if (error) {
-            showToast("Could not update password: " + error.message);
-            return;
-        }
-
-        if (data?.user) currentUser = data.user;
-
-        form.reset();
-
-        showToast("Password updated successfully.");
-
-    } catch (error) {
-        console.error("Password update error:", error);
-        showToast("Could not update password.");
-
-    } finally {
-        if (button) button.disabled = false;
-    }
-}
 /* SUPABASE PRODUCT MAPPING */
 
 function mapDatabaseProducts(data) {
@@ -665,6 +511,7 @@ function loadAdminQRCodeLibrary() {
             if (window.QRCode) {
                 resolve(true);
             } else {
+                qrLibraryPromise = null;
                 reject(new Error("QR Code library could not initialize."));
             }
         };
@@ -748,13 +595,13 @@ async function openOrderQRCode(orderId) {
     try {
         await loadAdminQRCodeLibrary();
 
-        new QRCode(container, {
+        new window.QRCode(container, {
             text: receiptURL,
             width: 240,
             height: 240,
             colorDark: "#000000",
             colorLight: "#ffffff",
-            correctLevel: QRCode.CorrectLevel.H
+            correctLevel: window.QRCode.CorrectLevel.H
         });
 
         if (printButton) {
@@ -907,12 +754,16 @@ function printOrderQRCode() {
 function getOrderDateKey(value) {
     if (!value) return "";
 
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
     const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Africa/Casablanca",
         year: "numeric",
         month: "2-digit",
         day: "2-digit"
-    }).formatToParts(new Date(value));
+    }).formatToParts(date);
 
     const get = type =>
         parts.find(part => part.type === type)?.value || "";
@@ -947,7 +798,6 @@ function formatOrderDateTime(value) {
         })
     };
 }
-
 /* RENDER ORDERS TABLE */
 
 function renderOrdersTable(targetId, orderList, allItems) {
@@ -1158,6 +1008,7 @@ async function loadOrdersFromSupabase() {
 
     if (itemsError) {
         console.error("Order items loading error:", itemsError);
+        showToast("Could not load order products.");
     }
 
     orderItems = items || [];
@@ -1176,6 +1027,9 @@ async function loadOrdersFromSupabase() {
     renderOrdersTable("orders-table-body", todayOrders, allItems);
     renderArchiveTable(archivedOrders, allItems);
 }
+
+/* LOAD PRODUCT REVIEWS */
+
 async function loadProductReviewsFromSupabase() {
     const tbody = getElement("reviews-table-body");
 
@@ -1244,15 +1098,17 @@ async function loadProductReviewsFromSupabase() {
             ? "Approved"
             : "Pending";
 
-const action = `
-    ${review.is_approved
-        ? "Approved"
-        : `<button type="button" data-review-approve="${safe(review.id)}">Approve</button>`
-    }
-    <button type="button" data-review-delete="${safe(review.id)}">
-        Delete
-    </button>
-`;
+        const action = `
+            ${
+                review.is_approved
+                    ? "Approved"
+                    : `<button type="button" data-review-approve="${safe(review.id)}">Approve</button>`
+            }
+            <button type="button" data-review-delete="${safe(review.id)}">
+                Delete
+            </button>
+        `;
+
         return `
             <tr>
                 <td>${safe(date)}</td>
@@ -1260,12 +1116,15 @@ const action = `
                 <td>${safe(review.customer_name)}</td>
                 <td>${"★".repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</td>
                 <td>${safe(review.review_text)}</td>
-                <td>${status}</td>
+                <td>${safe(status)}</td>
                 <td>${action}</td>
             </tr>
         `;
     }).join("");
 }
+
+/* APPROVE PRODUCT REVIEW */
+
 async function approveProductReview(reviewId) {
     if (!reviewId || !currentRestaurantId) return;
 
@@ -1284,6 +1143,9 @@ async function approveProductReview(reviewId) {
     showToast("Review approved successfully.");
     await loadProductReviewsFromSupabase();
 }
+
+/* DELETE PRODUCT REVIEW */
+
 async function deleteProductReview(reviewId) {
     if (!reviewId || !currentRestaurantId) return;
 
@@ -1306,6 +1168,7 @@ async function deleteProductReview(reviewId) {
     showToast("Review deleted successfully.");
     await loadProductReviewsFromSupabase();
 }
+
 /* UPDATE ORDER STATUS */
 
 async function updateOrderStatus(orderId, newStatus) {
@@ -1428,13 +1291,17 @@ function showOrderDetails(orderId) {
 
         <h3>Ordered Products</h3>
 
-        ${items.length ? items.map(item => `
-            <p>
-                ${escapeHTML(item.product_name)}
-                × ${Number(item.quantity) || 0}
-                — ${formatPrice(Number(item.unit_price) * Number(item.quantity))}
-            </p>
-        `).join("") : "<p>No products found.</p>"}
+        ${
+            items.length
+                ? items.map(item => `
+                    <p>
+                        ${escapeHTML(item.product_name)}
+                        × ${Number(item.quantity) || 0}
+                        — ${formatPrice(Number(item.unit_price) * Number(item.quantity))}
+                    </p>
+                `).join("")
+                : "<p>No products found.</p>"
+        }
 
         <hr>
 
@@ -1498,31 +1365,33 @@ function openWalkInOrder() {
             <h3>Products</h3>
 
             <div id="walkin-products">
-                ${products.filter(p => p.available).map(product => `
-                    <div style="
-                        display:flex;
-                        align-items:center;
-                        justify-content:space-between;
-                        gap:10px;
-                        padding:9px 0;
-                        border-bottom:1px solid #eee;
-                    ">
-                        <span>
-                            ${escapeHTML(product.name)}
-                            <br>
-                            <small>${formatPrice(product.price)}</small>
-                        </span>
+                ${
+                    products.filter(p => p.available).map(product => `
+                        <div style="
+                            display:flex;
+                            align-items:center;
+                            justify-content:space-between;
+                            gap:10px;
+                            padding:9px 0;
+                            border-bottom:1px solid #eee;
+                        ">
+                            <span>
+                                ${escapeHTML(product.name)}
+                                <br>
+                                <small>${formatPrice(product.price)}</small>
+                            </span>
 
-                        <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            value="0"
-                            data-walkin-product="${escapeHTML(product.id)}"
-                            style="width:75px;padding:8px;"
-                        >
-                    </div>
-                `).join("")}
+                            <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                value="0"
+                                data-walkin-product="${escapeHTML(product.id)}"
+                                style="width:75px;padding:8px;"
+                            >
+                        </div>
+                    `).join("")
+                }
             </div>
 
             <label>Order notes</label>
@@ -1563,8 +1432,12 @@ function openWalkInOrder() {
             if (product) total += product.price * quantity;
         });
 
-        getElement("walkin-total").textContent =
-            `Total: ${formatPrice(total)}`;
+        const totalElement = getElement("walkin-total");
+
+        if (totalElement) {
+            totalElement.textContent =
+                `Total: ${formatPrice(total)}`;
+        }
 
         return total;
     }
@@ -1582,11 +1455,13 @@ function openWalkInOrder() {
     });
 }
 
+/* CREATE WALK-IN ORDER */
+
 async function createWalkInOrder(modal) {
-    const name = getElement("walkin-name").value.trim();
-    const phone = getElement("walkin-phone").value.trim();
-    const address = getElement("walkin-address").value.trim();
-    const notes = getElement("walkin-notes").value.trim();
+    const name = getElement("walkin-name")?.value.trim() || "";
+    const phone = getElement("walkin-phone")?.value.trim() || "";
+    const address = getElement("walkin-address")?.value.trim() || "";
+    const notes = getElement("walkin-notes")?.value.trim() || "";
 
     const selectedItems = [];
 
@@ -1629,6 +1504,8 @@ async function createWalkInOrder(modal) {
 
     const submitButton = getElement("walkin-submit");
 
+    if (!submitButton || submitButton.disabled) return;
+
     submitButton.disabled = true;
     submitButton.textContent = "Saving...";
 
@@ -1662,7 +1539,15 @@ async function createWalkInOrder(modal) {
 
         if (itemsError) {
             console.error("Walk-in items error:", itemsError);
-            showToast("Order created, but its products could not be saved: " + itemsError.message);
+
+            modal.remove();
+
+            await loadOrdersFromSupabase();
+
+            showToast(
+                "Order was created, but its products could not be saved. Please check the order."
+            );
+
             return;
         }
 
@@ -1674,7 +1559,9 @@ async function createWalkInOrder(modal) {
 
     } catch (error) {
         console.error("Walk-in order error:", error);
+
         showToast("Could not create order: " + error.message);
+
     } finally {
         if (submitButton.isConnected) {
             submitButton.disabled = false;
@@ -1682,7 +1569,6 @@ async function createWalkInOrder(modal) {
         }
     }
 }
-
 /* INITIALIZATION */
 
 async function initializeAdmin() {
