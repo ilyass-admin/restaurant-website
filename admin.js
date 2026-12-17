@@ -423,7 +423,11 @@ async function loadLocalSettings() {
         aboutTitle: data.about_title || "",
         aboutImage: data.about_image || "",
         aboutDescription: data.about_description || "",
-        footerDescription: data.footer_description || ""
+        footerDescription: data.footer_description || "",
+        instagram: data.instagram || "",
+        facebook: data.facebook || "",
+        tiktok: data.tiktok || "",
+        youtube: data.youtube || ""
     };
 
     saveSettings();
@@ -2120,6 +2124,10 @@ function applySettingsToForm() {
         if (element) {
             element.value = value ?? "";
         }
+       "setting-instagram": settings.instagram,
+"setting-facebook": settings.facebook,
+"setting-tiktok": settings.tiktok,
+"setting-youtube": settings.youtube
     });
 }
 
@@ -2145,7 +2153,11 @@ async function handleSettingsSubmit(event) {
         aboutTitle: "setting-about-title",
         aboutImage: "setting-about-image",
         aboutDescription: "setting-about-description",
-        footerDescription: "setting-footer-description"
+        footerDescription: "setting-footer-description",
+        instagram: "setting-instagram",
+        facebook: "setting-facebook",
+        tiktok: "setting-tiktok",
+        youtube: "setting-youtube"
     };
 
     const updatedSettings = { ...settings };
@@ -2189,6 +2201,10 @@ async function handleSettingsSubmit(event) {
         about_image: updatedSettings.aboutImage,
         about_description: updatedSettings.aboutDescription,
         footer_description: updatedSettings.footerDescription,
+        instagram: updatedSettings.instagram,
+        facebook: updatedSettings.facebook,
+        tiktok: updatedSettings.tiktok,
+        youtube: updatedSettings.youtube,
         slug: newSlug
     };
 
