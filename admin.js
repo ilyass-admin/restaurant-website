@@ -2151,13 +2151,14 @@ function showSection(sectionName) {
 
     target.classList.add("active");
 
-    const titles = {
-        dashboard: "Dashboard",
-        products: "Products",
-        orders: "Orders",
-        archive: "Archive",
-        settings: "Store Settings"
-    };
+  const titles = {
+    dashboard: "Dashboard",
+    products: "Products",
+    orders: "Orders",
+    archive: "Archive",
+    reviews: "Product Reviews",
+    settings: "Store Settings"
+};
 
     const pageTitle = getElement("page-title");
 
