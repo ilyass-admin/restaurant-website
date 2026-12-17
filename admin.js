@@ -404,36 +404,38 @@ async function loadLocalSettings() {
     saveStorage(SLUG_KEY, currentRestaurantSlug);
 
     console.log("ADMIN RESTAURANT SLUG:", currentRestaurantSlug);
+settings = {
+    ...defaultSettings,
+    name: data.name || defaultSettings.name,
+    logo: data.logo || defaultSettings.logo,
+    phone: data.phone || "",
+    whatsapp: data.whatsapp || "",
+    address: data.address || "",
+    hours: data.hours || "",
+    currency: data.currency || defaultSettings.currency,
+    currencyPosition: data.currency_position || "right",
+    announcement: data.announcement || "",
+    heroEyebrow: data.hero_eyebrow || "",
+    heroTitle: data.hero_title || "",
+    heroDescription: data.hero_description || "",
+    heroImage: data.hero_image || "",
+    aboutTitle: data.about_title || "",
+    aboutImage: data.about_image || "",
+    aboutDescription: data.about_description || "",
+    footerDescription: data.footer_description || "",
+    instagram: data.instagram || "",
+    facebook: data.facebook || "",
+    tiktok: data.tiktok || "",
+    youtube: data.youtube || "",
 
-    settings = {
-        ...defaultSettings,
-        name: data.name || defaultSettings.name,
-        logo: data.logo || defaultSettings.logo,
-        phone: data.phone || "",
-        whatsapp: data.whatsapp || "",
-        address: data.address || "",
-        hours: data.hours || "",
-        currency: data.currency || defaultSettings.currency,
-        currencyPosition: data.currency_position || "right",
-        announcement: data.announcement || "",
-        heroEyebrow: data.hero_eyebrow || "",
-        heroTitle: data.hero_title || "",
-        heroDescription: data.hero_description || "",
-        heroImage: data.hero_image || "",
-        aboutTitle: data.about_title || "",
-        aboutImage: data.about_image || "",
-        aboutDescription: data.about_description || "",
-        footerDescription: data.footer_description || "",
-        instagram: data.instagram || "",
-        facebook: data.facebook || "",
-        tiktok: data.tiktok || "",
-        youtube: data.youtube || "",
-        loyaltyEnabled: data.loyalty_enabled === true
-    };
+    loyaltyEnabled: data.loyalty_enabled === true,
+    loyaltyPointsPerOrder: data.loyalty_points_per_order ?? 1,
+    loyaltyRewardPoints: data.loyalty_reward_points ?? 10,
+    loyaltyRewardDiscount: data.loyalty_reward_discount ?? 10,
+    loyaltyRewardsEnabled: data.loyalty_rewards_enabled !== false
+};
 
-    saveSettings();
-}
-
+saveSettings();
 function saveSettings() {
     return saveStorage(SETTINGS_KEY, settings);
 }
@@ -2190,29 +2192,29 @@ if (rewardsEnabledInput) {
 async function handleSettingsSubmit(event) {
     event.preventDefault();
 
-  const fields = {
-    name: "setting-name",
-    logo: "setting-logo",
-    phone: "setting-phone",
-    whatsapp: "setting-whatsapp",
-    address: "setting-address",
-    hours: "setting-hours",
-    currency: "setting-currency",
-    currencyPosition: "setting-currency-position",
-    announcement: "setting-announcement",
-    heroEyebrow: "setting-hero-eyebrow",
-    heroTitle: "setting-hero-title",
-    heroDescription: "setting-hero-description",
-    heroImage: "setting-hero-image",
-    aboutTitle: "setting-about-title",
-    aboutImage: "setting-about-image",
-    aboutDescription: "setting-about-description",
-    footerDescription: "setting-footer-description",
-    instagram: "setting-instagram",
-    facebook: "setting-facebook",
-    tiktok: "setting-tiktok",
-    youtube: "setting-youtube"
-};
+    const fields = {
+        name: "setting-name",
+        logo: "setting-logo",
+        phone: "setting-phone",
+        whatsapp: "setting-whatsapp",
+        address: "setting-address",
+        hours: "setting-hours",
+        currency: "setting-currency",
+        currencyPosition: "setting-currency-position",
+        announcement: "setting-announcement",
+        heroEyebrow: "setting-hero-eyebrow",
+        heroTitle: "setting-hero-title",
+        heroDescription: "setting-hero-description",
+        heroImage: "setting-hero-image",
+        aboutTitle: "setting-about-title",
+        aboutImage: "setting-about-image",
+        aboutDescription: "setting-about-description",
+        footerDescription: "setting-footer-description",
+        instagram: "setting-instagram",
+        facebook: "setting-facebook",
+        tiktok: "setting-tiktok",
+        youtube: "setting-youtube"
+    };
 
     const updatedSettings = { ...settings };
 
@@ -2223,10 +2225,41 @@ async function handleSettingsSubmit(event) {
             updatedSettings[key] = element.value.trim();
         }
     });
-const loyaltyInput = getElement("setting-loyalty-enabled");
 
-updatedSettings.loyaltyEnabled =
-    loyaltyInput ? loyaltyInput.value === "true" : false;
+    const loyaltyInput = getElement("setting-loyalty-enabled");
+
+    updatedSettings.loyaltyEnabled =
+        loyaltyInput ? loyaltyInput.value === "true" : false;
+
+    const pointsPerOrderInput = getElement("setting-loyalty-points-per-order");
+    const rewardPointsInput = getElement("setting-loyalty-reward-points");
+    const rewardDiscountInput = getElement("setting-loyalty-reward-discount");
+    const rewardsEnabledInput = getElement("setting-loyalty-rewards-enabled");
+
+    const pointsPerOrder = Number(pointsPerOrderInput?.value);
+    const rewardPoints = Number(rewardPointsInput?.value);
+    const rewardDiscount = Number(rewardDiscountInput?.value);
+
+    if (
+        !Number.isInteger(pointsPerOrder) ||
+        pointsPerOrder < 0 ||
+        !Number.isInteger(rewardPoints) ||
+        rewardPoints < 1 ||
+        !Number.isFinite(rewardDiscount) ||
+        rewardDiscount < 0
+    ) {
+        showToast("Please enter valid Loyalty settings.");
+        return;
+    }
+
+    updatedSettings.loyaltyPointsPerOrder = pointsPerOrder;
+    updatedSettings.loyaltyRewardPoints = rewardPoints;
+    updatedSettings.loyaltyRewardDiscount = rewardDiscount;
+    updatedSettings.loyaltyRewardsEnabled =
+        rewardsEnabledInput
+            ? rewardsEnabledInput.value === "true"
+            : true;
+
     const slugInput = getElement("setting-slug");
     const newSlug = normalizeSlug(slugInput?.value);
 
@@ -2261,9 +2294,15 @@ updatedSettings.loyaltyEnabled =
         instagram: updatedSettings.instagram,
         facebook: updatedSettings.facebook,
         tiktok: updatedSettings.tiktok,
-       youtube: updatedSettings.youtube,
-loyalty_enabled: updatedSettings.loyaltyEnabled,
-slug: newSlug
+        youtube: updatedSettings.youtube,
+
+        loyalty_enabled: updatedSettings.loyaltyEnabled,
+        loyalty_points_per_order: updatedSettings.loyaltyPointsPerOrder,
+        loyalty_reward_points: updatedSettings.loyaltyRewardPoints,
+        loyalty_reward_discount: updatedSettings.loyaltyRewardDiscount,
+        loyalty_rewards_enabled: updatedSettings.loyaltyRewardsEnabled,
+
+        slug: newSlug
     };
 
     try {
