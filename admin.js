@@ -1167,6 +1167,109 @@ async function loadOrdersFromSupabase() {
     renderOrdersTable("orders-table-body", todayOrders, allItems);
     renderArchiveTable(archivedOrders, allItems);
 }
+async function loadProductReviewsFromSupabase() {
+    const tbody = getElement("reviews-table-body");
+
+    if (!tbody || !currentRestaurantId) return;
+
+    tbody.innerHTML = `
+        <tr>
+            <td colspan="7">Loading reviews...</td>
+        </tr>
+    `;
+
+    const { data, error } = await supabaseClient
+        .from("product_reviews")
+        .select(`
+            id,
+            product_id,
+            customer_name,
+            rating,
+            review_text,
+            is_approved,
+            created_at,
+            products(name)
+        `)
+        .eq("restaurant_id", currentRestaurantId)
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        console.error("Product reviews loading error:", error);
+
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7">Could not load reviews.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7">No reviews yet.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    const safe = value => String(value ?? "").replace(
+        /[&<>"']/g,
+        char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[char]
+    );
+
+    tbody.innerHTML = data.map(review => {
+        const productName = review.products?.name || "Unknown product";
+
+        const date = review.created_at
+            ? new Date(review.created_at).toLocaleDateString()
+            : "";
+
+        const status = review.is_approved
+            ? "Approved"
+            : "Pending";
+
+        const action = review.is_approved
+            ? "Approved"
+            : `<button type="button" data-review-approve="${safe(review.id)}">Approve</button>`;
+
+        return `
+            <tr>
+                <td>${safe(date)}</td>
+                <td>${safe(productName)}</td>
+                <td>${safe(review.customer_name)}</td>
+                <td>${"★".repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</td>
+                <td>${safe(review.review_text)}</td>
+                <td>${status}</td>
+                <td>${action}</td>
+            </tr>
+        `;
+    }).join("");
+}
+async function approveProductReview(reviewId) {
+    if (!reviewId || !currentRestaurantId) return;
+
+    const { error } = await supabaseClient
+        .from("product_reviews")
+        .update({ is_approved: true })
+        .eq("id", reviewId)
+        .eq("restaurant_id", currentRestaurantId);
+
+    if (error) {
+        console.error("Review approval error:", error);
+        showToast("Could not approve review.");
+        return;
+    }
+
+    showToast("Review approved successfully.");
+    await loadProductReviewsFromSupabase();
+}
 
 /* UPDATE ORDER STATUS */
 
@@ -1560,6 +1663,7 @@ async function initializeAdmin() {
     if (!loaded) return;
 
     await loadOrdersFromSupabase();
+   await loadProductReviewsFromSupabase();
 
     setupAdminEvents();
 
@@ -2263,6 +2367,15 @@ function setupAdminEvents() {
             openOrderQRCode(qrButton.dataset.orderQr);
         }
     });
+   /* PRODUCT REVIEW APPROVAL */
+
+getElement("reviews-table-body")?.addEventListener("click", event => {
+    const approveButton = event.target.closest("[data-review-approve]");
+
+    if (approveButton) {
+        approveProductReview(approveButton.dataset.reviewApprove);
+    }
+});
 
     /* ORDER DETAILS CLOSE */
 
