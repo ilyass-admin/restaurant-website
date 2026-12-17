@@ -4,6 +4,7 @@
    RESTAURANT WEBSITE
    MULTI-RESTAURANT STOREFRONT
    STORE QR + ORDER QR + PRIVATE RECEIPT
+   PRODUCT REVIEWS
 ========================================= */
 
 /* MULTI-RESTAURANT */
@@ -190,7 +191,27 @@ const translations = {
         starters: "Starters",
         desserts: "Desserts",
         drinks: "Drinks",
-        view: "View"
+        view: "View",
+
+        reviews: "Reviews",
+        "customer-reviews": "Customer Reviews",
+        "no-reviews": "No reviews yet. Be the first to review this dish!",
+        "write-review": "Write a Review",
+        "your-name": "Your Name",
+        "your-rating": "Your Rating",
+        "your-review": "Your Review",
+        "review-placeholder": "Share your experience with this dish...",
+        "submit-review": "Submit Review",
+        "review-success": "Your review was submitted and is awaiting approval.",
+        "review-error": "Could not submit your review. Please try again.",
+        "review-name-required": "Please enter your name.",
+        "review-text-required": "Please write your review.",
+        "review-rating-required": "Please select a rating.",
+        "review-login-error": "Reviews are currently unavailable.",
+        "review-pending": "Your review is waiting for approval.",
+        "loading-reviews": "Loading reviews...",
+        "reviews-unavailable": "Reviews could not be loaded.",
+        "review-stars": "stars"
     },
 
     fr: {
@@ -253,7 +274,27 @@ const translations = {
         starters: "Entrées",
         desserts: "Desserts",
         drinks: "Boissons",
-        view: "Voir"
+        view: "Voir",
+
+        reviews: "Avis",
+        "customer-reviews": "Avis des clients",
+        "no-reviews": "Aucun avis pour le moment. Soyez le premier à donner votre avis !",
+        "write-review": "Écrire un avis",
+        "your-name": "Votre nom",
+        "your-rating": "Votre note",
+        "your-review": "Votre avis",
+        "review-placeholder": "Partagez votre expérience avec ce plat...",
+        "submit-review": "Envoyer l'avis",
+        "review-success": "Votre avis a été envoyé et attend une approbation.",
+        "review-error": "Impossible d'envoyer votre avis. Veuillez réessayer.",
+        "review-name-required": "Veuillez saisir votre nom.",
+        "review-text-required": "Veuillez écrire votre avis.",
+        "review-rating-required": "Veuillez choisir une note.",
+        "review-login-error": "Les avis sont actuellement indisponibles.",
+        "review-pending": "Votre avis attend une approbation.",
+        "loading-reviews": "Chargement des avis...",
+        "reviews-unavailable": "Impossible de charger les avis.",
+        "review-stars": "étoiles"
     },
 
     ar: {
@@ -316,7 +357,27 @@ const translations = {
         starters: "المقبلات",
         desserts: "الحلويات",
         drinks: "المشروبات",
-        view: "عرض"
+        view: "عرض",
+
+        reviews: "التقييمات",
+        "customer-reviews": "تقييمات الزبائن",
+        "no-reviews": "لا توجد تقييمات بعد. كن أول من يقيم هذا الطبق!",
+        "write-review": "أضف تقييماً",
+        "your-name": "اسمك",
+        "your-rating": "تقييمك",
+        "your-review": "رأيك",
+        "review-placeholder": "شاركنا تجربتك مع هذا الطبق...",
+        "submit-review": "إرسال التقييم",
+        "review-success": "تم إرسال تقييمك وهو الآن في انتظار الموافقة.",
+        "review-error": "تعذر إرسال تقييمك. حاول مرة أخرى.",
+        "review-name-required": "يرجى إدخال اسمك.",
+        "review-text-required": "يرجى كتابة رأيك.",
+        "review-rating-required": "يرجى اختيار عدد النجوم.",
+        "review-login-error": "التقييمات غير متاحة حالياً.",
+        "review-pending": "تقييمك في انتظار الموافقة.",
+        "loading-reviews": "جاري تحميل التقييمات...",
+        "reviews-unavailable": "تعذر تحميل التقييمات.",
+        "review-stars": "نجوم"
     }
 };
 
@@ -337,6 +398,12 @@ let settings = {};
 let currentLanguage = "en";
 let activeCategory = "all";
 let selectedProductId = null;
+
+/* PRODUCT REVIEWS STATE */
+
+let activeReviewProductId = null;
+let selectedReviewRating = 0;
+let reviewModalSubmitting = false;
 
 /* DOM HELPERS */
 
@@ -766,6 +833,10 @@ function applyLanguage() {
     renderCategories();
     renderProducts();
     renderCart();
+
+    if (activeReviewProductId) {
+        renderReviewModalContent();
+    }
 }
 
 function changeLanguage(language) {
@@ -914,6 +985,13 @@ function renderProducts() {
 
                         <button
                             type="button"
+                            class="product-reviews-button"
+                            data-open-reviews="${escapeHTML(product.id)}">
+                            ${escapeHTML(getText("reviews"))}
+                        </button>
+
+                        <button
+                            type="button"
                             class="add-to-cart"
                             data-add-product="${escapeHTML(product.id)}">
                             ${escapeHTML(getText("add-to-cart"))}
@@ -1041,7 +1119,6 @@ function renderCart() {
         </div>
     `).join("");
 }
-
 /* CART QUANTITY CONTROLS */
 
 function changeQuantity(id, amount) {
@@ -1137,6 +1214,7 @@ function closeAllModals() {
         modal.setAttribute("aria-hidden", "true");
     });
 
+    activeReviewProductId = null;
     closeCart();
     document.body.classList.remove("no-scroll");
 }
@@ -1166,6 +1244,712 @@ function viewProduct(id) {
     if (category) category.textContent = getCategoryLabel(product.category);
 
     openModal("product-modal");
+}
+
+/* =========================================
+   PRODUCT REVIEWS
+========================================= */
+
+/* VALIDATE UUID */
+
+function isValidUUID(value) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        String(value || "")
+    );
+}
+
+/* REVIEW STYLES */
+
+function addProductReviewStyles() {
+    if (getElement("product-review-styles")) return;
+
+    const style = document.createElement("style");
+    style.id = "product-review-styles";
+
+    style.textContent = `
+        .product-actions {
+            flex-wrap: wrap;
+        }
+
+        .product-reviews-button {
+            border: 1px solid #c59b55;
+            background: transparent;
+            color: #c59b55;
+            padding: 9px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: .2s ease;
+        }
+
+        .product-reviews-button:hover {
+            background: #c59b55;
+            color: #171714;
+        }
+
+        #product-reviews-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 99980;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: rgba(0,0,0,.72);
+            overflow-y: auto;
+        }
+
+        #product-reviews-modal.active {
+            display: flex;
+        }
+
+        #product-reviews-modal .review-modal-card {
+            position: relative;
+            width: 100%;
+            max-width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 26px 22px;
+            border-radius: 16px;
+            background: #fff;
+            color: #222;
+            font-family: Arial, sans-serif;
+        }
+
+        #product-reviews-modal .review-close {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 34px;
+            height: 34px;
+            border: 0;
+            border-radius: 50%;
+            background: #f1eee8;
+            color: #222;
+            font-size: 22px;
+            cursor: pointer;
+        }
+
+        #product-reviews-modal .review-title {
+            margin: 0 35px 6px 0;
+            font-family: Georgia, serif;
+            font-size: 23px;
+        }
+
+        #product-reviews-modal .review-summary {
+            margin: 12px 0 20px;
+            padding: 14px;
+            background: #f8f5ef;
+            border-radius: 9px;
+        }
+
+        #product-reviews-modal .review-average {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        #product-reviews-modal .review-stars {
+            color: #c59b55;
+            letter-spacing: 2px;
+        }
+
+        #product-reviews-modal .review-list {
+            display: grid;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        #product-reviews-modal .review-item {
+            padding: 14px;
+            border: 1px solid #eee;
+            border-radius: 9px;
+        }
+
+        #product-reviews-modal .review-item-name {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        #product-reviews-modal .review-item-date {
+            color: #888;
+            font-size: 11px;
+            margin-top: 7px;
+        }
+
+        #product-reviews-modal .review-form {
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+
+        #product-reviews-modal .review-form label {
+            display: block;
+            margin: 12px 0 6px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        #product-reviews-modal .review-form input,
+        #product-reviews-modal .review-form textarea {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #ddd;
+            border-radius: 7px;
+            font: inherit;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        #product-reviews-modal .review-form textarea {
+            min-height: 90px;
+            resize: vertical;
+        }
+
+        #product-reviews-modal .review-rating-buttons {
+            display: flex;
+            gap: 5px;
+            margin: 8px 0;
+        }
+
+        #product-reviews-modal .review-rating-button {
+            border: 0;
+            background: transparent;
+            color: #ccc;
+            font-size: 30px;
+            cursor: pointer;
+            padding: 2px;
+        }
+
+        #product-reviews-modal .review-rating-button.selected {
+            color: #c59b55;
+        }
+
+        #product-reviews-modal .review-submit {
+            width: 100%;
+            margin-top: 15px;
+            padding: 13px;
+            border: 0;
+            border-radius: 7px;
+            background: #171714;
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        #product-reviews-modal .review-submit:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        #product-reviews-modal .review-message {
+            margin-top: 12px;
+            padding: 10px;
+            border-radius: 7px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        #product-reviews-modal .review-message.success {
+            background: #eaf6ed;
+            color: #216b35;
+        }
+
+        #product-reviews-modal .review-message.error {
+            background: #fff0f0;
+            color: #a52a2a;
+        }
+
+        #product-reviews-modal [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 480px) {
+            #product-reviews-modal {
+                padding: 10px;
+            }
+
+            #product-reviews-modal .review-modal-card {
+                padding: 23px 16px;
+            }
+        }
+    `;
+
+    document.head.appendChild(style);
+}
+
+/* CREATE REVIEW MODAL */
+
+function setupProductReviewModal() {
+    if (getElement("product-reviews-modal")) return;
+
+    addProductReviewStyles();
+
+    const modal = document.createElement("div");
+    modal.id = "product-reviews-modal";
+    modal.className = "modal-overlay";
+    modal.setAttribute("aria-hidden", "true");
+
+    modal.innerHTML = `
+        <div class="review-modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="review-modal-title">
+
+            <button type="button"
+                class="review-close"
+                data-review-close
+                aria-label="Close">×</button>
+
+            <h2 class="review-title" id="review-modal-title"></h2>
+
+            <div id="review-modal-content">
+                <p>${escapeHTML(getText("loading-reviews"))}</p>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    modal.addEventListener("click", event => {
+        if (
+            event.target === modal
+            || event.target.closest("[data-review-close]")
+        ) {
+            closeProductReviews();
+        }
+
+        const ratingButton = event.target.closest(
+            "[data-review-rating]"
+        );
+
+        if (ratingButton) {
+            selectedReviewRating = Number(
+                ratingButton.dataset.reviewRating
+            );
+
+            renderReviewRatingButtons();
+        }
+    });
+
+    modal.addEventListener("submit", event => {
+        if (event.target.id === "product-review-form") {
+            submitProductReview(event);
+        }
+    });
+}
+
+/* OPEN PRODUCT REVIEWS */
+
+async function openProductReviews(productId) {
+    const product = getProductById(productId);
+
+    if (!product) {
+        showToast(getText("reviews-unavailable"));
+        return;
+    }
+
+    if (!isValidUUID(product.id)) {
+        showToast(getText("reviews-unavailable"));
+        return;
+    }
+
+    if (!isValidUUID(currentRestaurantId)) {
+        showToast(getText("reviews-unavailable"));
+        return;
+    }
+
+    activeReviewProductId = String(product.id);
+    selectedReviewRating = 0;
+    reviewModalSubmitting = false;
+
+    setupProductReviewModal();
+
+    const modal = getElement("product-reviews-modal");
+    const title = getElement("review-modal-title");
+
+    if (title) {
+        title.textContent =
+            `${getText("customer-reviews")} - ${product.name}`;
+    }
+
+    modal.classList.add("active");
+    modal.setAttribute("aria-hidden", "false");
+
+    document.body.classList.add("no-scroll");
+
+    const content = getElement("review-modal-content");
+
+    if (content) {
+        content.innerHTML =
+            `<p>${escapeHTML(getText("loading-reviews"))}</p>`;
+    }
+
+    await loadApprovedProductReviews(product.id);
+}
+
+/* CLOSE PRODUCT REVIEWS */
+
+function closeProductReviews() {
+    const modal = getElement("product-reviews-modal");
+
+    if (modal) {
+        modal.classList.remove("active");
+        modal.setAttribute("aria-hidden", "true");
+    }
+
+    activeReviewProductId = null;
+    selectedReviewRating = 0;
+    reviewModalSubmitting = false;
+
+    const anotherModalOpen = document.querySelector(
+        ".modal-overlay.active, .cart-drawer.active"
+    );
+
+    if (!anotherModalOpen) {
+        document.body.classList.remove("no-scroll");
+    }
+}
+
+/* LOAD APPROVED REVIEWS */
+
+async function loadApprovedProductReviews(productId) {
+    const content = getElement("review-modal-content");
+    if (!content) return;
+
+    if (
+        typeof supabaseClient === "undefined"
+        || !supabaseClient
+    ) {
+        content.innerHTML =
+            `<p>${escapeHTML(getText("reviews-unavailable"))}</p>`;
+        return;
+    }
+
+    try {
+        const { data, error } = await supabaseClient
+            .from("product_reviews")
+            .select("customer_name, rating, review_text, created_at")
+            .eq("product_id", productId)
+            .eq("restaurant_id", currentRestaurantId)
+            .eq("is_approved", true)
+            .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        if (activeReviewProductId !== String(productId)) return;
+
+        renderReviewModalContent(Array.isArray(data) ? data : []);
+
+    } catch (error) {
+        console.error("Load product reviews error:", error);
+
+        content.innerHTML =
+            `<p>${escapeHTML(getText("reviews-unavailable"))}</p>`;
+    }
+}
+
+/* RENDER REVIEW MODAL */
+
+function renderReviewModalContent(reviews = []) {
+    const content = getElement("review-modal-content");
+    if (!content) return;
+
+    const safeReviews = Array.isArray(reviews) ? reviews : [];
+
+    const total = safeReviews.length;
+
+    const average = total
+        ? safeReviews.reduce((sum, review) => {
+            return sum + (Number(review.rating) || 0);
+        }, 0) / total
+        : 0;
+
+    const reviewCards = safeReviews.map(review => {
+        const rating = Math.max(
+            0,
+            Math.min(5, Number(review.rating) || 0)
+        );
+
+        const date = review.created_at
+            ? new Date(review.created_at)
+            : null;
+
+        const formattedDate = date && !Number.isNaN(date.getTime())
+            ? date.toLocaleDateString()
+            : "";
+
+        return `
+            <article class="review-item">
+                <div class="review-item-name">
+                    ${escapeHTML(review.customer_name || "")}
+                </div>
+
+                <div class="review-stars" aria-label="${rating} / 5">
+                    ${"★".repeat(rating)}${"☆".repeat(5 - rating)}
+                </div>
+
+                <p>${escapeHTML(review.review_text || "")}</p>
+
+                <div class="review-item-date">
+                    ${escapeHTML(formattedDate)}
+                </div>
+            </article>
+        `;
+    }).join("");
+
+    content.innerHTML = `
+        <div class="review-summary">
+            ${
+                total
+                    ? `
+                        <div class="review-average">
+                            ${average.toFixed(1)} / 5
+                        </div>
+                        <div class="review-stars">
+                            ${"★".repeat(Math.round(average))}
+                            ${"☆".repeat(5 - Math.round(average))}
+                        </div>
+                        <p>${total} ${escapeHTML(getText("reviews"))}</p>
+                    `
+                    : `<p>${escapeHTML(getText("no-reviews"))}</p>`
+            }
+        </div>
+
+        <div class="review-list">
+            ${reviewCards}
+        </div>
+
+        <form class="review-form" id="product-review-form">
+
+            <h3>${escapeHTML(getText("write-review"))}</h3>
+
+            <label for="review-customer-name">
+                ${escapeHTML(getText("your-name"))}
+            </label>
+
+            <input
+                type="text"
+                id="review-customer-name"
+                name="customer_name"
+                maxlength="100"
+                required
+            >
+
+            <label>
+                ${escapeHTML(getText("your-rating"))}
+            </label>
+
+            <div class="review-rating-buttons"
+                id="review-rating-buttons"
+                role="group"
+                aria-label="${escapeHTML(getText("your-rating"))}">
+
+                ${[1, 2, 3, 4, 5].map(rating => `
+                    <button
+                        type="button"
+                        class="review-rating-button"
+                        data-review-rating="${rating}"
+                        aria-label="${rating} stars"
+                        aria-pressed="false">★</button>
+                `).join("")}
+
+            </div>
+
+            <label for="review-customer-text">
+                ${escapeHTML(getText("your-review"))}
+            </label>
+
+            <textarea
+                id="review-customer-text"
+                name="review_text"
+                maxlength="2000"
+                required
+                placeholder="${escapeHTML(getText("review-placeholder"))}"
+            ></textarea>
+
+            <button
+                type="submit"
+                class="review-submit"
+                id="review-submit-button">
+                ${escapeHTML(getText("submit-review"))}
+            </button>
+
+            <div
+                id="review-form-message"
+                class="review-message"
+                role="status"
+                aria-live="polite"
+                hidden>
+            </div>
+
+        </form>
+    `;
+
+    renderReviewRatingButtons();
+}
+
+/* UPDATE STAR SELECTION */
+
+function renderReviewRatingButtons() {
+    const buttons = document.querySelectorAll(
+        "#review-rating-buttons [data-review-rating]"
+    );
+
+    buttons.forEach(button => {
+        const rating = Number(button.dataset.reviewRating);
+        const selected = rating <= selectedReviewRating;
+
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-pressed", String(
+            rating === selectedReviewRating
+        ));
+    });
+}
+
+/* SUBMIT PRODUCT REVIEW */
+
+async function submitProductReview(event) {
+    event.preventDefault();
+
+    if (reviewModalSubmitting) return;
+
+    const form = getElement("product-review-form");
+    const messageBox = getElement("review-form-message");
+    const submitButton = getElement("review-submit-button");
+
+    if (!form || !form.reportValidity()) return;
+
+    const product = getProductById(activeReviewProductId);
+
+    if (
+        !product
+        || !isValidUUID(product.id)
+        || !isValidUUID(currentRestaurantId)
+    ) {
+        showReviewFormMessage(
+            getText("review-error"),
+            "error"
+        );
+        return;
+    }
+
+    const customerName = getElement(
+        "review-customer-name"
+    )?.value.trim() || "";
+
+    const reviewText = getElement(
+        "review-customer-text"
+    )?.value.trim() || "";
+
+    if (!customerName) {
+        showReviewFormMessage(
+            getText("review-name-required"),
+            "error"
+        );
+        return;
+    }
+
+    if (!reviewText) {
+        showReviewFormMessage(
+            getText("review-text-required"),
+            "error"
+        );
+        return;
+    }
+
+    if (
+        !Number.isInteger(selectedReviewRating)
+        || selectedReviewRating < 1
+        || selectedReviewRating > 5
+    ) {
+        showReviewFormMessage(
+            getText("review-rating-required"),
+            "error"
+        );
+        return;
+    }
+
+    if (
+        typeof supabaseClient === "undefined"
+        || !supabaseClient
+    ) {
+        showReviewFormMessage(
+            getText("reviews-unavailable"),
+            "error"
+        );
+        return;
+    }
+
+    reviewModalSubmitting = true;
+
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = getText("review-pending");
+    }
+
+    try {
+        const { error } = await supabaseClient
+            .from("product_reviews")
+            .insert({
+                product_id: product.id,
+                restaurant_id: currentRestaurantId,
+                customer_name: customerName,
+                rating: selectedReviewRating,
+                review_text: reviewText
+            });
+
+        if (error) throw error;
+
+        form.reset();
+        selectedReviewRating = 0;
+        renderReviewRatingButtons();
+
+        showReviewFormMessage(
+            getText("review-success"),
+            "success"
+        );
+
+    } catch (error) {
+        console.error("Submit product review error:", error);
+
+        showReviewFormMessage(
+            getText("review-error"),
+            "error"
+        );
+
+    } finally {
+        reviewModalSubmitting = false;
+
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = getText("submit-review");
+        }
+    }
+}
+
+/* REVIEW FORM MESSAGE */
+
+function showReviewFormMessage(message, type) {
+    const messageBox = getElement("review-form-message");
+    if (!messageBox) return;
+
+    messageBox.textContent = message;
+    messageBox.className = `review-message ${type}`;
+    messageBox.hidden = false;
+}
+
+/* RERENDER REVIEWS AFTER LANGUAGE CHANGE */
+
+function renderReviewModalContentAfterLanguageChange() {
+    if (!activeReviewProductId) return;
+
+    const content = getElement("review-modal-content");
+
+    if (content) {
+        content.innerHTML =
+            `<p>${escapeHTML(getText("loading-reviews"))}</p>`;
+    }
+
+    loadApprovedProductReviews(activeReviewProductId);
 }
 
 /* CHECKOUT */
@@ -1210,6 +1994,7 @@ function createOrderMessage(customer, orderItems, orderTotal) {
 
     return message;
 }
+
 /* QR CODE LIBRARY */
 
 function loadQRCodeLibrary() {
@@ -2180,6 +2965,14 @@ function setupEventListeners() {
     /* PRODUCT ACTIONS */
 
     getElement("products-container")?.addEventListener("click", event => {
+
+        const reviewsButton = event.target.closest("[data-open-reviews]");
+
+        if (reviewsButton) {
+            openProductReviews(reviewsButton.dataset.openReviews);
+            return;
+        }
+
         const addButton = event.target.closest("[data-add-product]");
         const viewButton = event.target.closest("[data-view-product]");
 
@@ -2233,6 +3026,10 @@ function setupEventListeners() {
         modal.addEventListener("click", event => {
             if (event.target === modal) {
                 closeModal(modal.id);
+
+                if (modal.id === "product-reviews-modal") {
+                    activeReviewProductId = null;
+                }
             }
         });
     });
@@ -2297,6 +3094,10 @@ function setupEventListeners() {
             if (["en", "fr", "ar"].includes(updatedLanguage)) {
                 currentLanguage = updatedLanguage;
                 applyLanguage();
+
+                if (activeReviewProductId) {
+                    renderReviewModalContentAfterLanguageChange();
+                }
             }
         }
     });
