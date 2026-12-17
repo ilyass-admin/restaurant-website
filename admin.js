@@ -2157,11 +2157,32 @@ function applySettingsToForm() {
         }
     });
 
-    const loyaltyInput = getElement("setting-loyalty-enabled");
+   const loyaltyInput = getElement("setting-loyalty-enabled");
 
-    if (loyaltyInput) {
-        loyaltyInput.value = settings.loyaltyEnabled ? "true" : "false";
-    }
+if (loyaltyInput) {
+    loyaltyInput.value = settings.loyaltyEnabled ? "true" : "false";
+}
+
+const pointsPerOrderInput = getElement("setting-loyalty-points-per-order");
+const rewardPointsInput = getElement("setting-loyalty-reward-points");
+const rewardDiscountInput = getElement("setting-loyalty-reward-discount");
+const rewardsEnabledInput = getElement("setting-loyalty-rewards-enabled");
+
+if (pointsPerOrderInput) {
+    pointsPerOrderInput.value = settings.loyaltyPointsPerOrder ?? 1;
+}
+
+if (rewardPointsInput) {
+    rewardPointsInput.value = settings.loyaltyRewardPoints ?? 10;
+}
+
+if (rewardDiscountInput) {
+    rewardDiscountInput.value = settings.loyaltyRewardDiscount ?? 10;
+}
+
+if (rewardsEnabledInput) {
+    rewardsEnabledInput.value = settings.loyaltyRewardsEnabled === false ? "false" : "true";
+}
 }
 
 /* SAVE SETTINGS */
