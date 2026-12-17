@@ -494,6 +494,7 @@ function migrateLegacyStorage() {
 
 /* LOAD RESTAURANT FROM SUPABASE */
 
+
 async function loadRestaurantFromSupabase() {
     if (!currentRestaurantSlug) {
         console.error("Restaurant slug is missing.");
@@ -551,7 +552,12 @@ async function loadRestaurantFromSupabase() {
             aboutTitle: data.about_title || "",
             aboutImage: data.about_image || "",
             aboutDescription: data.about_description || "",
-            footerDescription: data.footer_description || ""
+            footerDescription: data.footer_description || "",
+
+            instagram: data.instagram || "",
+            facebook: data.facebook || "",
+            tiktok: data.tiktok || "",
+            youtube: data.youtube || ""
         };
 
         console.log("Restaurant loaded:", currentRestaurantSlug);
@@ -562,7 +568,6 @@ async function loadRestaurantFromSupabase() {
         return false;
     }
 }
-
 /* INITIALIZE DATA */
 
 function initializeData() {
