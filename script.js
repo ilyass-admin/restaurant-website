@@ -2078,7 +2078,13 @@ function openCheckout() {
 }
 /* WHATSAPP MESSAGE */
 
-function createOrderMessage(customer, orderItems, orderTotal) {
+function createOrderMessage(
+    customer,
+    orderItems,
+    orderTotal,
+    loyaltyDiscount = 0,
+    loyaltyPoints = 0
+) {
     let message = `${getText("orderMessage")}\n\n`;
 
     message += `*${settings.name}*\n\n`;
@@ -2091,7 +2097,19 @@ function createOrderMessage(customer, orderItems, orderTotal) {
         message += `   ${formatPrice(subtotal)}\n\n`;
     });
 
-    message += `*${getText("total")}: ${formatPrice(orderTotal)}*\n\n`;
+    const finalTotal = Math.max(
+        0,
+        Number(orderTotal) - Number(loyaltyDiscount)
+    );
+
+    message += `*Subtotal: ${formatPrice(orderTotal)}*\n`;
+
+    if (loyaltyDiscount > 0 && loyaltyPoints > 0) {
+        message += `*Loyalty Points Used: ${loyaltyPoints}*\n`;
+        message += `*Loyalty Discount: -${formatPrice(loyaltyDiscount)}*\n`;
+    }
+
+    message += `*${getText("total")}: ${formatPrice(finalTotal)}*\n\n`;
     message += `*${getText("full-name")}:* ${customer.name}\n`;
     message += `*${getText("your-phone")}:* ${customer.phone}\n`;
     message += `*${getText("delivery-address")}:* ${customer.address}\n`;
@@ -2817,7 +2835,6 @@ async function showReceiptPage(token) {
 }
 
 /* SUBMIT ORDER */
-
 async function submitOrder(event) {
     event.preventDefault();
 
@@ -2863,6 +2880,26 @@ async function submitOrder(event) {
         return;
     }
 
+    /* VERIFY LOYALTY SELECTION */
+
+    const redeemingPoints = loyaltyPointsToRedeem > 0;
+
+    if (redeemingPoints) {
+        if (
+            !loyaltyVerifiedPin ||
+            !loyaltyVerifiedPhone ||
+            customer.phone !== loyaltyVerifiedPhone ||
+            !Number.isInteger(loyaltyPointsToRedeem) ||
+            loyaltyPointsToRedeem > loyaltyAvailablePoints ||
+            loyaltyDiscountAmount <= 0
+        ) {
+            showToast(
+                "Please verify your phone and PIN before using loyalty points."
+            );
+            return;
+        }
+    }
+
     const whatsappWindow = window.open("about:blank", "_blank");
 
     if (!whatsappWindow) {
@@ -2889,11 +2926,11 @@ async function submitOrder(event) {
         }
 
         if (
-            !databaseProducts
-            || databaseProducts.length !== productIds.length
+            !databaseProducts ||
+            databaseProducts.length !== productIds.length
         ) {
             throw new Error(
-                "Some products could not be found in this restaurant. Refresh and try again."
+                "Some products could not be found. Refresh and try again."
             );
         }
 
@@ -2906,8 +2943,8 @@ async function submitOrder(event) {
         ];
 
         if (
-            restaurantIds.length !== 1
-            || restaurantIds[0] !== String(currentRestaurantId)
+            restaurantIds.length !== 1 ||
+            restaurantIds[0] !== String(currentRestaurantId)
         ) {
             throw new Error("Restaurant information is invalid.");
         }
@@ -2931,10 +2968,10 @@ async function submitOrder(event) {
             const quantity = Number(item.quantity);
 
             if (
-                !Number.isFinite(price)
-                || price < 0
-                || !Number.isInteger(quantity)
-                || quantity <= 0
+                !Number.isFinite(price) ||
+                price < 0 ||
+                !Number.isInteger(quantity) ||
+                quantity <= 0
             ) {
                 throw new Error("Invalid product price or quantity.");
             }
@@ -2956,7 +2993,7 @@ async function submitOrder(event) {
         const orderId = crypto.randomUUID();
         const trackingToken = crypto.randomUUID();
 
-        /* SAVE ORDER */
+        /* SAVE ORDER WITH ORIGINAL TOTAL */
 
         const { error: orderError } = await supabaseClient
             .from("orders")
@@ -2996,6 +3033,45 @@ async function submitOrder(event) {
             );
         }
 
+        /* REDEEM LOYALTY POINTS */
+
+        let appliedDiscount = 0;
+        let appliedPoints = 0;
+        let finalTotal = orderTotal;
+
+        if (redeemingPoints) {
+            const { data: redemptionData, error: redemptionError } =
+                await supabaseClient.rpc(
+                    "redeem_loyalty_points",
+                    {
+                        p_tracking_token: trackingToken,
+                        p_customer_phone: customer.phone,
+                        p_pin: loyaltyVerifiedPin,
+                        p_points_to_redeem: loyaltyPointsToRedeem
+                    }
+                );
+
+            if (redemptionError) {
+                console.error(
+                    "Loyalty redemption error:",
+                    redemptionError
+                );
+            } else if (redemptionData?.success === true) {
+                appliedDiscount = Number(redemptionData.discount) || 0;
+                appliedPoints = Number(redemptionData.points_redeemed) || 0;
+                finalTotal = Number(redemptionData.new_total);
+
+                if (!Number.isFinite(finalTotal)) {
+                    throw new Error("Invalid final order total.");
+                }
+            } else {
+                console.warn(
+                    "Loyalty redemption was not applied:",
+                    redemptionData
+                );
+            }
+        }
+
         /* CREATE RECEIPT LINK */
 
         const receiptURL = createReceiptURL(trackingToken);
@@ -3005,7 +3081,9 @@ async function submitOrder(event) {
         const message = createOrderMessage(
             customer,
             verifiedItems,
-            orderTotal
+            orderTotal,
+            appliedDiscount,
+            appliedPoints
         );
 
         const completeMessage =
@@ -3025,11 +3103,35 @@ async function submitOrder(event) {
         cart = [];
         saveCart();
 
+        /* RESET LOYALTY STATE */
+
+        loyaltyVerifiedPin = null;
+        loyaltyVerifiedPhone = "";
+        loyaltyAvailablePoints = 0;
+        loyaltyPointsToRedeem = 0;
+        loyaltyDiscountAmount = 0;
+
         closeModal("checkout-modal");
 
-        showToast("Order saved successfully! WhatsApp is ready.");
+        if (appliedPoints > 0) {
+            showToast(
+                "Order saved! Loyalty discount applied successfully."
+            );
+        } else if (redeemingPoints) {
+            showToast(
+                "Order saved, but loyalty discount was not applied. Full price remains."
+            );
+        } else {
+            showToast("Order saved successfully! WhatsApp is ready.");
+        }
 
-        console.log("Order saved successfully:", orderId);
+        console.log("Order saved successfully:", {
+            orderId,
+            orderTotal,
+            appliedDiscount,
+            appliedPoints,
+            finalTotal
+        });
 
         /* SHOW ORDER QR */
 
@@ -3183,102 +3285,115 @@ function setupEventListeners() {
    
 /* APPLY LOYALTY POINTS */
 
-    getElement("apply-loyalty-points-button")?.addEventListener(
-        "click",
-        () => {
-            const message = getElement("loyalty-message");
-            const pointsInput = getElement("loyalty-points-to-redeem");
-            const discountPreview = getElement("loyalty-discount-preview");
+getElement("apply-loyalty-points-button")?.addEventListener(
+    "click",
+    () => {
+        const message = getElement("loyalty-message");
+        const pointsInput = getElement("loyalty-points-to-redeem");
+        const discountPreview = getElement("loyalty-discount-preview");
+        const checkoutTotal = getElement("checkout-total");
 
-            const phone = getElement("customer-phone")?.value.trim() || "";
+        const phone = getElement("customer-phone")?.value.trim() || "";
 
-            if (
-                !loyaltyVerifiedPin ||
-                !loyaltyVerifiedPhone ||
-                phone !== loyaltyVerifiedPhone
-            ) {
-                if (message) {
-                    message.textContent = "Please verify your phone and PIN again.";
-                }
-                return;
+        if (
+            !loyaltyVerifiedPin ||
+            !loyaltyVerifiedPhone ||
+            phone !== loyaltyVerifiedPhone
+        ) {
+            if (message) {
+                message.textContent = "Please verify your phone and PIN again.";
             }
+            return;
+        }
 
-            const points = Number(pointsInput?.value);
-            const rewardPoints = Number(restaurantSettings.loyaltyRewardPoints);
-            const rewardDiscount = Number(restaurantSettings.loyaltyRewardDiscount);
+        const points = Number(pointsInput?.value);
+        const rewardPoints = Number(restaurantSettings.loyaltyRewardPoints);
+        const rewardDiscount = Number(restaurantSettings.loyaltyRewardDiscount);
 
-            if (
-                !Number.isInteger(points) ||
-                points <= 0 ||
-                points > loyaltyAvailablePoints
-            ) {
-                if (message) {
-                    message.textContent = "Enter a valid number of points.";
-                }
-                return;
+        if (
+            !Number.isInteger(points) ||
+            points <= 0 ||
+            points > loyaltyAvailablePoints
+        ) {
+            if (message) {
+                message.textContent = "Enter a valid number of points.";
             }
+            return;
+        }
 
-            if (
-                !Number.isFinite(rewardPoints) ||
-                !Number.isFinite(rewardDiscount) ||
-                rewardPoints <= 0 ||
-                rewardDiscount <= 0
-            ) {
-                if (message) {
-                    message.textContent = "Loyalty reward settings are invalid.";
-                }
-                return;
+        if (
+            !Number.isFinite(rewardPoints) ||
+            !Number.isFinite(rewardDiscount) ||
+            rewardPoints <= 0 ||
+            rewardDiscount <= 0
+        ) {
+            if (message) {
+                message.textContent = "Loyalty reward settings are invalid.";
             }
+            return;
+        }
 
-            const discount = Number(
-                (points * rewardDiscount / rewardPoints).toFixed(2)
-            );
+        const discount = Number(
+            (points * rewardDiscount / rewardPoints).toFixed(2)
+        );
 
-            const orderTotal = getCartTotal();
+        const orderTotal = getCartTotal();
 
-            if (discount <= 0 || discount >= orderTotal) {
-                if (message) {
-                    message.textContent =
-                        "The discount must be less than your order total.";
-                }
-                return;
-            }
-
-            loyaltyPointsToRedeem = points;
-            loyaltyDiscountAmount = discount;
-
-            if (discountPreview) {
-                discountPreview.textContent = formatPrice(discount);
-            }
-
+        if (discount <= 0 || discount >= orderTotal) {
             if (message) {
                 message.textContent =
-                    "Discount calculated successfully. Complete your order to apply it.";
+                    "The discount must be less than your order total.";
             }
+            return;
         }
-    );
 
-    /* REMOVE LOYALTY DISCOUNT */
+        loyaltyPointsToRedeem = points;
+        loyaltyDiscountAmount = discount;
 
-    getElement("remove-loyalty-points-button")?.addEventListener(
-        "click",
-        () => {
-            loyaltyPointsToRedeem = 0;
-            loyaltyDiscountAmount = 0;
-
-            const pointsInput = getElement("loyalty-points-to-redeem");
-            const discountPreview = getElement("loyalty-discount-preview");
-            const message = getElement("loyalty-message");
-
-            if (pointsInput) pointsInput.value = "1";
-            if (discountPreview) {
-                discountPreview.textContent = formatPrice(0);
-            }
-            if (message) {
-                message.textContent = "Loyalty discount removed.";
-            }
+        if (discountPreview) {
+            discountPreview.textContent = formatPrice(discount);
         }
-    );
+
+        if (checkoutTotal) {
+            checkoutTotal.textContent = formatPrice(orderTotal - discount);
+        }
+
+        if (message) {
+            message.textContent =
+                "Discount calculated successfully. Complete your order to apply it.";
+        }
+    }
+);
+   /* REMOVE LOYALTY DISCOUNT */
+
+getElement("remove-loyalty-points-button")?.addEventListener(
+    "click",
+    () => {
+        loyaltyPointsToRedeem = 0;
+        loyaltyDiscountAmount = 0;
+
+        const pointsInput = getElement("loyalty-points-to-redeem");
+        const discountPreview = getElement("loyalty-discount-preview");
+        const checkoutTotal = getElement("checkout-total");
+        const message = getElement("loyalty-message");
+
+        if (pointsInput) {
+            pointsInput.value = "1";
+        }
+
+        if (discountPreview) {
+            discountPreview.textContent = formatPrice(0);
+        }
+
+        if (checkoutTotal) {
+            checkoutTotal.textContent = formatPrice(getCartTotal());
+        }
+
+        if (message) {
+            message.textContent = "Loyalty discount removed.";
+        }
+    }
+);
     /* MOBILE NAV */
 
     getElement("menu-toggle")?.addEventListener(
