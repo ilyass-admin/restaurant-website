@@ -54,6 +54,7 @@ let currentRestaurantSlug = "";
 let orders = [];
 let orderItems = [];
 
+let currentQRCodeTable = null;
 let currentQRCodeOrder = null;
 let qrLibraryPromise = null;
 
@@ -554,6 +555,98 @@ function createAdminReceiptURL(order) {
     return url.href;
 }
 
+
+/* CREATE RESTAURANT TABLE QR URL */
+
+function createAdminTableURL(table) {
+    if (
+        !table ||
+        !table.qr_token ||
+        !currentRestaurantSlug
+    ) {
+        return "";
+    }
+
+    const url = new URL("index.html", window.location.origin);
+
+    url.searchParams.set("restaurant", currentRestaurantSlug);
+    url.searchParams.set("table", table.qr_token);
+
+    return url.href;
+}
+
+
+/* OPEN RESTAURANT TABLE QR */
+
+async function openRestaurantTableQRCode(tableId) {
+    const { data: table, error } = await supabaseClient
+        .from("restaurant_tables")
+        .select("id, table_name, qr_token, is_active")
+        .eq("id", tableId)
+        .eq("restaurant_id", currentRestaurantId)
+        .maybeSingle();
+
+    if (error || !table || !table.is_active) {
+        console.error("Table QR loading error:", error);
+        showToast("Table QR is unavailable.");
+        return;
+    }
+
+    const modal = getElement("order-qr-modal");
+    const container = getElement("order-qr-code");
+    const title = getElement("order-qr-title");
+    const label = getElement("order-qr-order-id");
+    const printButton = getElement("print-order-qr");
+
+    if (!modal || !container) {
+        showToast("QR window is not available.");
+        return;
+    }
+
+    const tableURL = createAdminTableURL(table);
+
+    if (!tableURL) {
+        showToast("Could not create table QR link.");
+        return;
+    }
+
+    currentQRCodeOrder = null;
+    currentQRCodeTable = table;
+
+    container.innerHTML = "";
+
+    if (title) title.textContent = "Table QR Code";
+    if (label) label.textContent = table.table_name;
+    if (printButton) printButton.disabled = true;
+
+    modal.classList.add("active");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+
+    try {
+        await loadAdminQRCodeLibrary();
+
+        new window.QRCode(container, {
+            text: tableURL,
+            width: 240,
+            height: 240,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: window.QRCode.CorrectLevel.H
+        });
+
+        if (printButton) printButton.disabled = false;
+
+        const urlLabel = getElement("order-qr-url");
+        if (urlLabel) urlLabel.textContent = tableURL;
+
+    } catch (error) {
+        console.error("Table QR error:", error);
+        showToast("Could not generate table QR Code.");
+    }
+}
+
+
 /* OPEN ORDER QR MODAL */
 
 async function openOrderQRCode(orderId) {
@@ -574,6 +667,8 @@ async function openOrderQRCode(orderId) {
     const modal = getElement("order-qr-modal");
     const container = getElement("order-qr-code");
     const orderLabel = getElement("order-qr-order-id");
+    const title = getElement("order-qr-title");
+    const urlLabel = getElement("order-qr-url");
     const printButton = getElement("print-order-qr");
 
     if (!modal || !container) {
@@ -589,12 +684,20 @@ async function openOrderQRCode(orderId) {
     }
 
     currentQRCodeOrder = order;
-
+    currentQRCodeTable = null;
     container.innerHTML = "";
 
-    if (orderLabel) {
-        orderLabel.textContent = `Order #${order.id}`;
-    }
+    if (title) {
+    title.textContent = "Order QR Code";
+}
+
+if (orderLabel) {
+    orderLabel.textContent = `Order #${order.id}`;
+}
+
+if (urlLabel) {
+    urlLabel.textContent = receiptURL;
+}
 
     if (printButton) {
         printButton.disabled = true;
@@ -646,13 +749,15 @@ function closeOrderQRCode() {
     document.body.style.overflow = "";
 
     currentQRCodeOrder = null;
+   currentQRCodeTable = null;
 }
 
-/* PRINT ORDER QR */
+
+/* PRINT ORDER OR TABLE QR */
 
 function printOrderQRCode() {
-    if (!currentQRCodeOrder) {
-        showToast("No order selected.");
+    if (!currentQRCodeOrder && !currentQRCodeTable) {
+        showToast("No QR Code selected.");
         return;
     }
 
@@ -686,7 +791,24 @@ function printOrderQRCode() {
         return;
     }
 
-    const orderId = escapeHTML(currentQRCodeOrder.id);
+    const isTable = Boolean(currentQRCodeTable);
+
+    const heading = isTable
+        ? "Table QR Code"
+        : "Order QR Code";
+
+    const itemLabel = isTable
+        ? escapeHTML(currentQRCodeTable.table_name)
+        : `Order #${escapeHTML(currentQRCodeOrder.id)}`;
+
+    const description = isTable
+        ? "Scan to view the menu and order at this table."
+        : "Scan to view the order receipt.";
+
+    const footer = isTable
+        ? "Dine-in Ordering"
+        : "Order Confirmed";
+
     const restaurantName = escapeHTML(settings.name || "RESTAURANT");
 
     printWindow.document.open();
@@ -697,7 +819,7 @@ function printOrderQRCode() {
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Order QR Code</title>
+            <title>${heading}</title>
             <style>
                 * {
                     box-sizing: border-box;
@@ -742,10 +864,10 @@ function printOrderQRCode() {
         </head>
         <body>
             <h1>${restaurantName}</h1>
-            <h2>Order #${orderId}</h2>
-            <img src="${qrImage}" alt="Order QR Code">
-            <p>Order Confirmed</p>
-            <p>Scan to view the order receipt.</p>
+            <h2>${itemLabel}</h2>
+            <img src="${qrImage}" alt="${heading}">
+            <p>${footer}</p>
+            <p>${description}</p>
 
             <script>
                 window.onload = function() {
