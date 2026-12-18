@@ -2046,8 +2046,8 @@ function openCheckout() {
     const loyaltyPin = getElement("loyalty-pin");
 
     const loyaltyAvailable =
-        restaurantSettings.loyaltyEnabled === true &&
-        restaurantSettings.loyaltyRewardsEnabled === true;
+       settings.loyaltyEnabled === true  &&
+        settings.loyaltyRewardsEnabled === true
 
     if (loyaltySection) {
         loyaltySection.hidden = !loyaltyAvailable;
