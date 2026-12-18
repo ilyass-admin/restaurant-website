@@ -992,17 +992,7 @@ function renderOrdersTable(targetId, orderList, allItems) {
                     </select>
                 </td>
 
-                <td>
-                    <a
-                        class="order-whatsapp-btn"
-                        href="https://wa.me/${String(order.customer_phone || "").replace(/\D/g, "")}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        WhatsApp
-                    </a>
-                </td>
-
+               
                 <td>
                     <button
                         type="button"
