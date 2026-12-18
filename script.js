@@ -2029,12 +2029,52 @@ function openCheckout() {
 
     closeCart();
 
+    /* UPDATE ORDER TOTAL */
+
     const total = getElement("checkout-total");
-    if (total) total.textContent = formatPrice(getCartTotal());
+
+    if (total) {
+        total.textContent = formatPrice(getCartTotal());
+    }
+
+    /* LOYALTY VISIBILITY */
+
+    const loyaltySection = getElement("checkout-loyalty-section");
+    const loyaltyControls = getElement("loyalty-redemption-controls");
+    const loyaltyMessage = getElement("loyalty-message");
+    const loyaltyPin = getElement("loyalty-pin");
+
+    const loyaltyAvailable =
+        restaurantSettings.loyaltyEnabled === true &&
+        restaurantSettings.loyaltyRewardsEnabled === true;
+
+    if (loyaltySection) {
+        loyaltySection.hidden = !loyaltyAvailable;
+    }
+
+    /* RESET PREVIOUS LOYALTY SESSION */
+
+    loyaltyVerifiedPin = null;
+    loyaltyAvailablePoints = 0;
+    loyaltyPointsToRedeem = 0;
+    loyaltyDiscountAmount = 0;
+
+    if (loyaltyControls) loyaltyControls.hidden = true;
+    if (loyaltyMessage) loyaltyMessage.textContent = "";
+    if (loyaltyPin) loyaltyPin.value = "";
+
+    const pointsInput = getElement("loyalty-points-to-redeem");
+    const pointsDisplay = getElement("loyalty-available-points");
+    const discountPreview = getElement("loyalty-discount-preview");
+
+    if (pointsInput) pointsInput.value = "1";
+    if (pointsDisplay) pointsDisplay.textContent = "0";
+    if (discountPreview) {
+        discountPreview.textContent = formatPrice(0);
+    }
 
     openModal("checkout-modal");
 }
-
 /* WHATSAPP MESSAGE */
 
 function createOrderMessage(customer, orderItems, orderTotal) {
