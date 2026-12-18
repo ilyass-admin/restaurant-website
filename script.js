@@ -1979,6 +1979,33 @@ function renderReviewModalContentAfterLanguageChange() {
 
 /* CHECKOUT */
 
+async function loadCustomerLoyaltyPoints(phone) {
+    if (
+        !currentRestaurantId ||
+        !restaurantSettings.loyaltyEnabled ||
+        !restaurantSettings.loyaltyRewardsEnabled ||
+        !phone
+    ) {
+        return null;
+    }
+
+    try {
+        const { data, error } = await supabaseClient
+            .from("loyalty_accounts")
+            .select("points_balance")
+            .eq("restaurant_id", currentRestaurantId)
+            .eq("customer_phone", phone.trim())
+            .maybeSingle();
+
+        if (error) throw error;
+
+        return Number(data?.points_balance) || 0;
+
+    } catch (error) {
+        console.error("Loyalty points loading error:", error);
+        return null;
+    }
+}
 function openCheckout() {
     if (getCartItems().length === 0) {
         showToast(getText("empty"));
