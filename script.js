@@ -3061,6 +3061,83 @@ function setupEventListeners() {
         "submit",
         submitOrder
     );
+   /* CHECKOUT FORM */
+
+    getElement("checkout-form")?.addEventListener(
+        "submit",
+        submitOrder
+    );
+
+    /* CHECK LOYALTY POINTS */
+
+    getElement("check-loyalty-points-button")?.addEventListener(
+        "click",
+        async () => {
+            const phone = getElement("customer-phone")?.value.trim() || "";
+            const pin = getElement("loyalty-pin")?.value.trim() || "";
+            const message = getElement("loyalty-message");
+            const controls = getElement("loyalty-redemption-controls");
+            const checkButton = getElement("check-loyalty-points-button");
+
+            loyaltyVerifiedPin = null;
+            loyaltyAvailablePoints = 0;
+            loyaltyPointsToRedeem = 0;
+            loyaltyDiscountAmount = 0;
+
+            if (controls) controls.hidden = true;
+
+            if (!phone) {
+                if (message) message.textContent = "Enter your phone number first.";
+                return;
+            }
+
+            if (!/^\d{6}$/.test(pin)) {
+                if (message) message.textContent = "Enter your 6-digit PIN.";
+                return;
+            }
+
+            if (message) message.textContent = "Checking your points...";
+            if (checkButton) checkButton.disabled = true;
+
+            try {
+                const points = await loadCustomerLoyaltyPoints(phone, pin);
+
+                if (points === null) {
+                    if (message) {
+                        message.textContent =
+                            "PIN incorrect, account unavailable, or temporarily locked.";
+                    }
+                    return;
+                }
+
+                loyaltyVerifiedPin = pin;
+                loyaltyAvailablePoints = points;
+
+                const pointsDisplay =
+                    getElement("loyalty-available-points");
+
+                if (pointsDisplay) {
+                    pointsDisplay.textContent = String(points);
+                }
+
+                if (controls) controls.hidden = false;
+
+                if (message) {
+                    message.textContent = "Your points were verified successfully.";
+                }
+
+            } catch (error) {
+                console.error("Loyalty check error:", error);
+
+                if (message) {
+                    message.textContent = "Could not check your points. Try again.";
+                }
+
+            } finally {
+                if (checkButton) checkButton.disabled = false;
+            }
+        }
+    );
 
     /* MOBILE NAV */
 
