@@ -2274,37 +2274,7 @@ function createOrderMessage(
 }
 
 
-    /* TOTALS */
-
-    const finalTotal = Math.max(
-        0,
-        Number(orderTotal) - Number(loyaltyDiscount)
-    );
-
-    message += *Subtotal: ${formatPrice(orderTotal)}*\n;
-
-    if (loyaltyDiscount > 0 && loyaltyPoints > 0) {
-        message += *Loyalty Points Used: ${loyaltyPoints}*\n;
-        message += *Loyalty Discount: -${formatPrice(loyaltyDiscount)}*\n;
-    }
-
-    message += *${getText("total")}: ${formatPrice(finalTotal)}*\n\n;
-
-    /* CUSTOMER DETAILS */
-
-    message += *${getText("full-name")}:* ${customer.name}\n;
-    message += *${getText("your-phone")}:* ${customer.phone}\n;
-
-    if (orderType === "delivery" && customer.address) {
-        message += *${getText("delivery-address")}:* ${customer.address}\n;
-    }
-
-    if (customer.notes) {
-        message += *${getText("order-notes")}:* ${customer.notes}\n;
-    }
-
-    return message;
-}
+   
 /* QR CODE LIBRARY */
 
 function loadQRCodeLibrary() {
