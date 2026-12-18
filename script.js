@@ -2672,9 +2672,10 @@ function showOrderConfirmation(orderId, receiptURL) {
 
 /* SHOW PRIVATE RECEIPT PAGE */
 
+
 async function showReceiptPage(token) {
     document.body.innerHTML = `
-        <main id="receipt-loading" style="
+        <main style="
             min-height:100vh;
             display:flex;
             align-items:center;
@@ -2690,22 +2691,142 @@ async function showReceiptPage(token) {
         </main>
     `;
 
-    try {
-        const { data, error } = await supabaseClient.rpc(
-            "get_order_receipt",
-            {
-                p_tracking_token: token
+    let lastRenderedSnapshot = "";
+    let isRefreshing = false;
+
+    function normalizeStatus(status) {
+        const value = String(status || "pending")
+            .trim()
+            .toLowerCase()
+            .replace(/[\s-]+/g, "_");
+
+        const statuses = {
+            pending: "New",
+            new: "New",
+            preparing: "Preparing",
+            ready: "Ready",
+            delivered: "Delivered",
+            cancelled: "Cancelled",
+            canceled: "Cancelled"
+        };
+
+        return statuses[value] ||
+            value.replace(/_/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
+    }
+
+    async function loadQRCodeLibrary() {
+        if (window.QRCode) return;
+
+        await new Promise((resolve, reject) => {
+            const existingScript = document.querySelector(
+                'script[src*="qrcodejs"]'
+            );
+
+            if (existingScript) {
+                existingScript.addEventListener("load", resolve, { once: true });
+                existingScript.addEventListener("error", reject, { once: true });
+
+                if (window.QRCode) resolve();
+                return;
             }
-        );
 
-        if (error) throw error;
+            const script = document.createElement("script");
+            script.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+        });
 
-        if (!data || !data.order_id) {
-            throw new Error("Receipt not found.");
+        if (!window.QRCode) {
+            throw new Error("QR Code library could not be loaded.");
         }
+    }
 
+    function renderReceipt(data) {
         const items = Array.isArray(data.items) ? data.items : [];
         const loyalty = data.loyalty || {};
+        const status = normalizeStatus(data.status);
+
+        const steps = ["New", "Preparing", "Ready", "Delivered"];
+        const currentStep = steps.indexOf(status);
+
+        const progressHTML = `
+            <section style="margin:25px 0 30px;">
+                <h3 style="text-align:center;margin-bottom:22px;">
+                    Order Progress
+                </h3>
+
+                <div style="
+                    display:flex;
+                    align-items:flex-start;
+                    width:100%;
+                ">
+                    ${steps.map((step, index) => {
+                        const completed = currentStep >= index;
+                        const connectorCompleted = currentStep > index;
+
+                        return `
+                            <div style="
+                                flex:1;
+                                position:relative;
+                                text-align:center;
+                            ">
+                                ${
+                                    index < steps.length - 1
+                                    ? `
+                                        <div style="
+                                            position:absolute;
+                                            top:14px;
+                                            left:calc(50% + 15px);
+                                            width:calc(100% - 30px);
+                                            height:3px;
+                                            background:${connectorCompleted ? "#8b7656" : "#e5e5e5"};
+                                        "></div>
+                                    `
+                                    : ""
+                                }
+
+                                <div style="
+                                    position:relative;
+                                    z-index:1;
+                                    width:30px;
+                                    height:30px;
+                                    margin:0 auto 9px;
+                                    border-radius:50%;
+                                    background:${completed ? "#8b7656" : "#e5e5e5"};
+                                    color:white;
+                                    display:flex;
+                                    align-items:center;
+                                    justify-content:center;
+                                    font-size:13px;
+                                    font-weight:bold;
+                                ">
+                                    ${completed ? "✓" : index + 1}
+                                </div>
+
+                                <div style="
+                                    font-size:11px;
+                                    color:${completed ? "#5e4b32" : "#999"};
+                                    font-weight:${completed ? "bold" : "normal"};
+                                ">
+                                    ${step}
+                                </div>
+                            </div>
+                        `;
+                    }).join("")}
+                </div>
+
+                ${
+                    status === "Cancelled"
+                    ? `
+                        <p style="text-align:center;color:#b33;margin-top:15px;">
+                            This order was cancelled.
+                        </p>
+                    `
+                    : ""
+                }
+            </section>
+        `;
 
         const itemRows = items.map(item => {
             const quantity = Number(item.quantity) || 0;
@@ -2714,7 +2835,7 @@ async function showReceiptPage(token) {
             return `
                 <tr>
                     <td style="padding:12px 6px;border-bottom:1px solid #eee;">
-                        ${escapeHTML(item.product_name)}
+                        ${escapeHTML(item.product_name || "")}
                     </td>
                     <td style="padding:12px 6px;text-align:center;border-bottom:1px solid #eee;">
                         ${quantity}
@@ -2747,7 +2868,7 @@ async function showReceiptPage(token) {
                     </h2>
 
                     ${
-                        data.status === "Delivered"
+                        status === "Delivered"
                         ? `
                             <p style="text-align:center;">
                                 Points earned from this order:
@@ -2784,6 +2905,23 @@ async function showReceiptPage(token) {
         }
 
         document.body.innerHTML = `
+            <style>
+                @media print {
+                    body {
+                        background: white !important;
+                    }
+
+                    #receipt-print-button {
+                        display: none !important;
+                    }
+
+                    #receipt-card {
+                        box-shadow: none !important;
+                        margin: 0 auto !important;
+                    }
+                }
+            </style>
+
             <main style="
                 min-height:100vh;
                 background:#f5f5f5;
@@ -2791,7 +2929,7 @@ async function showReceiptPage(token) {
                 font-family:Arial,sans-serif;
                 color:#222;
             ">
-                <section style="
+                <section id="receipt-card" style="
                     max-width:600px;
                     margin:20px auto;
                     background:#fff;
@@ -2823,8 +2961,10 @@ async function showReceiptPage(token) {
                         background:#f3f3f3;
                         border-radius:8px;
                     ">
-                        Status: <strong>${escapeHTML(data.status || "pending")}</strong>
+                        Status: <strong>${escapeHTML(status)}</strong>
                     </p>
+
+                    ${progressHTML}
 
                     <table style="
                         width:100%;
@@ -2849,6 +2989,33 @@ async function showReceiptPage(token) {
 
                     ${loyaltySection}
 
+                    <section style="
+                        margin-top:30px;
+                        padding:20px;
+                        text-align:center;
+                        border:1px solid #eee;
+                        border-radius:12px;
+                    ">
+                        <h3 style="margin-top:0;">
+                            Scan to Track Your Order
+                        </h3>
+
+                        <div id="receipt-order-qr" style="
+                            display:flex;
+                            justify-content:center;
+                            align-items:center;
+                            margin:15px auto;
+                        "></div>
+
+                        <p style="
+                            color:#777;
+                            font-size:12px;
+                            margin-bottom:0;
+                        ">
+                            Scan this QR code to open this order receipt.
+                        </p>
+                    </section>
+
                     <p style="
                         text-align:center;
                         color:#777;
@@ -2858,7 +3025,7 @@ async function showReceiptPage(token) {
                         Thank you for your order!
                     </p>
 
-                    <button type="button"
+                    <button id="receipt-print-button" type="button"
                         onclick="window.print()"
                         style="
                             width:100%;
@@ -2876,35 +3043,100 @@ async function showReceiptPage(token) {
             </main>
         `;
 
-    } catch (error) {
-        console.error("Receipt loading error:", error);
+        loadQRCodeLibrary()
+            .then(() => {
+                const qrContainer = document.getElementById("receipt-order-qr");
 
-        document.body.innerHTML = `
-            <main style="
-                min-height:100vh;
-                display:flex;
-                align-items:center;
-                justify-content:center;
-                padding:25px;
-                font-family:Arial,sans-serif;
-                text-align:center;
-            ">
-                <div>
-                    <h2>Receipt unavailable</h2>
-                    <p>${escapeHTML(error.message || "Could not load this receipt.")}</p>
-                    <a href="${escapeHTML(
-                        window.location.pathname +
-                        "?restaurant=" +
-                        encodeURIComponent(currentRestaurantSlug)
-                    )}">
-                        Return to restaurant
-                    </a>
-                </div>
-            </main>
-        `;
+                if (qrContainer) {
+                    qrContainer.innerHTML = "";
+
+                    new QRCode(qrContainer, {
+                        text: window.location.href,
+                        width: 180,
+                        height: 180,
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                }
+            })
+            .catch(error => {
+                console.error("Receipt QR error:", error);
+
+                const qrContainer = document.getElementById("receipt-order-qr");
+
+                if (qrContainer) {
+                    qrContainer.textContent = "QR code could not be loaded.";
+                }
+            });
     }
-}
 
+    async function refreshReceipt(initialLoad = false) {
+        if (isRefreshing) return;
+
+        isRefreshing = true;
+
+        try {
+            const { data, error } = await supabaseClient.rpc(
+                "get_order_receipt",
+                {
+                    p_tracking_token: token
+                }
+            );
+
+            if (error) throw error;
+
+            if (!data || !data.order_id) {
+                throw new Error("Receipt not found.");
+            }
+
+            const snapshot = JSON.stringify({
+                status: data.status,
+                loyalty: data.loyalty
+            });
+
+            if (initialLoad || snapshot !== lastRenderedSnapshot) {
+                lastRenderedSnapshot = snapshot;
+                renderReceipt(data);
+            }
+
+        } catch (error) {
+            console.error("Receipt loading error:", error);
+
+            if (initialLoad) {
+                document.body.innerHTML = `
+                    <main style="
+                        min-height:100vh;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        padding:25px;
+                        font-family:Arial,sans-serif;
+                        text-align:center;
+                    ">
+                        <div>
+                            <h2>Receipt unavailable</h2>
+                            <p>${escapeHTML(error.message || "Could not load this receipt.")}</p>
+                            <a href="${escapeHTML(
+                                window.location.pathname +
+                                "?restaurant=" +
+                                encodeURIComponent(currentRestaurantSlug)
+                            )}">
+                                Return to restaurant
+                            </a>
+                        </div>
+                    </main>
+                `;
+            }
+        } finally {
+            isRefreshing = false;
+        }
+    }
+
+    await refreshReceipt(true);
+
+    setInterval(() => {
+        refreshReceipt(false);
+    }, 10000);
+}
 
 
 /* SUBMIT ORDER */
