@@ -1220,6 +1220,212 @@ async function loadLoyaltyCustomersFromSupabase() {
         `;
     }).join("");
 }
+
+
+/* LOAD RESTAURANT TABLES */
+
+async function loadTablesFromSupabase() {
+    const tbody = getElement("tables-table-body");
+
+    if (!tbody || !currentRestaurantId) return;
+
+    tbody.innerHTML = `
+        <tr>
+            <td colspan="4">Loading tables...</td>
+        </tr>
+    `;
+
+    const { data, error } = await supabaseClient
+        .from("restaurant_tables")
+        .select("id, table_name, qr_token, is_active, created_at")
+        .eq("restaurant_id", currentRestaurantId)
+        .order("created_at", { ascending: true });
+
+    if (error) {
+        console.error("Tables loading error:", error);
+
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="4">Could not load tables.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="4">No tables yet.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    const safe = value => String(value ?? "").replace(
+        /[&<>"']/g,
+        character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[character]
+    );
+
+    tbody.innerHTML = data.map(table => `
+        <tr>
+            <td>${safe(table.table_name)}</td>
+
+            <td>
+                ${table.is_active ? "Active" : "Inactive"}
+            </td>
+
+            <td>
+                <button
+                    type="button"
+                    data-table-qr="${safe(table.id)}"
+                    ${!table.is_active ? "disabled" : ""}
+                >
+                    View / Print QR
+                </button>
+            </td>
+
+            <td>
+                <button
+                    type="button"
+                    data-table-toggle="${safe(table.id)}"
+                    data-table-active="${table.is_active ? "true" : "false"}"
+                >
+                    ${table.is_active ? "Deactivate" : "Activate"}
+                </button>
+
+                <button
+                    type="button"
+                    data-table-delete="${safe(table.id)}"
+                >
+                    DELETE
+                </button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+/* ADD RESTAURANT TABLE */
+
+async function handleAddTable(event) {
+    event.preventDefault();
+
+    const input = getElement("new-table-name");
+    const form = getElement("add-table-form");
+
+    if (!input || !currentRestaurantId) {
+        showToast("Could not add table.");
+        return;
+    }
+
+    const tableName = input.value.trim();
+
+    if (!tableName) {
+        showToast("Please enter a table name.");
+        return;
+    }
+
+    const button = form?.querySelector('button[type="submit"]');
+
+    if (button) button.disabled = true;
+
+    try {
+        const { error } = await supabaseClient
+            .from("restaurant_tables")
+            .insert({
+                restaurant_id: currentRestaurantId,
+                table_name: tableName
+            });
+
+        if (error) {
+            console.error("Add table error:", error);
+
+            if (error.code === "23505") {
+                showToast("This table name already exists.");
+            } else {
+                showToast("Could not add table.");
+            }
+
+            return;
+        }
+
+        input.value = "";
+
+        await loadTablesFromSupabase();
+
+        showToast("Table added successfully.");
+
+    } catch (error) {
+        console.error("Add table error:", error);
+        showToast("Could not add table.");
+
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
+/* DELETE RESTAURANT TABLE */
+
+async function deleteRestaurantTable(tableId) {
+    if (!tableId || !currentRestaurantId) return;
+
+    const confirmed = window.confirm(
+        "Are you sure you want to delete this table?"
+    );
+
+    if (!confirmed) return;
+
+    const { error } = await supabaseClient
+        .from("restaurant_tables")
+        .delete()
+        .eq("id", tableId)
+        .eq("restaurant_id", currentRestaurantId);
+
+    if (error) {
+        console.error("Delete table error:", error);
+        showToast("Could not delete table.");
+        return;
+    }
+
+    await loadTablesFromSupabase();
+
+    showToast("Table deleted successfully.");
+}
+
+/* ACTIVATE / DEACTIVATE RESTAURANT TABLE */
+
+async function toggleRestaurantTable(tableId, currentlyActive) {
+    if (!tableId || !currentRestaurantId) return;
+
+    const { error } = await supabaseClient
+        .from("restaurant_tables")
+        .update({
+            is_active: !currentlyActive
+        })
+        .eq("id", tableId)
+        .eq("restaurant_id", currentRestaurantId);
+
+    if (error) {
+        console.error("Toggle table error:", error);
+        showToast("Could not update table status.");
+        return;
+    }
+
+    await loadTablesFromSupabase();
+
+    showToast(
+        currentlyActive
+            ? "Table deactivated."
+            : "Table activated."
+    );
+}
+
+
 /* SET LOYALTY CUSTOMER PIN */
 
 async function setLoyaltyCustomerPin(accountId) {
@@ -1713,6 +1919,7 @@ async function createWalkInOrder(modal) {
 }
 /* INITIALIZATION */
 
+
 async function initializeAdmin() {
     await loadLocalSettings();
 
@@ -1726,8 +1933,9 @@ async function initializeAdmin() {
     if (!loaded) return;
 
     await loadOrdersFromSupabase();
-   await loadProductReviewsFromSupabase();
-   await loadLoyaltyCustomersFromSupabase();
+    await loadProductReviewsFromSupabase();
+    await loadLoyaltyCustomersFromSupabase();
+    await loadTablesFromSupabase();
 
     setupAdminEvents();
 
@@ -2673,7 +2881,40 @@ getElement("loyalty-customers-table-body")?.addEventListener(
         "submit",
         handleSettingsSubmit
     );
+/* TABLE FORM */
 
+getElement("add-table-form")?.addEventListener(
+    "submit",
+    handleAddTable
+);
+
+/* TABLE ACTIONS */
+
+getElement("tables-table-body")?.addEventListener(
+    "click",
+    event => {
+        const deleteButton = event.target.closest("[data-table-delete]");
+        const toggleButton = event.target.closest("[data-table-toggle]");
+        const qrButton = event.target.closest("[data-table-qr]");
+
+        if (deleteButton) {
+            deleteRestaurantTable(deleteButton.dataset.tableDelete);
+            return;
+        }
+
+        if (toggleButton) {
+            toggleRestaurantTable(
+                toggleButton.dataset.tableToggle,
+                toggleButton.dataset.tableActive === "true"
+            );
+            return;
+        }
+
+        if (qrButton) {
+            openRestaurantTableQRCode(qrButton.dataset.tableQr);
+        }
+    }
+);
     /* ACCOUNT SETTINGS FORMS */
 
     getElement("change-email-form")?.addEventListener(
