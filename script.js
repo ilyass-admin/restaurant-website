@@ -3152,6 +3152,7 @@ function setupEventListeners() {
                 }
 
                 loyaltyVerifiedPin = pin;
+               loyaltyVerifiedPhone = phone;
                 loyaltyAvailablePoints = points;
 
                 const pointsDisplay =
