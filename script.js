@@ -1991,8 +1991,8 @@ async function loadCustomerLoyaltyPoints(phone, pin) {
     if (
         !currentRestaurantId ||
         !currentRestaurantSlug ||
-        !restaurantSettings.loyaltyEnabled ||
-        !restaurantSettings.loyaltyRewardsEnabled ||
+       !settings.loyaltyEnabled ||
+!settings.loyaltyRewardsEnabled ||
         !phone ||
         !/^\d{6}$/.test(String(pin || ""))
     ) {
@@ -3309,8 +3309,8 @@ getElement("apply-loyalty-points-button")?.addEventListener(
         }
 
         const points = Number(pointsInput?.value);
-        const rewardPoints = Number(restaurantSettings.loyaltyRewardPoints);
-        const rewardDiscount = Number(restaurantSettings.loyaltyRewardDiscount);
+        const rewardPoints = Number(settings.loyaltyRewardPoints);
+const rewardDiscount = Number(settings.loyaltyRewardDiscount);
 
         if (
             !Number.isInteger(points) ||
@@ -3650,7 +3650,7 @@ async function initializeWebsite() {
         currentRestaurantId
     );
 }
-
+const rewardPoints = Number(settings.loyaltyRewardPoints);
 /* START */
 
 if (document.readyState === "loading") {
