@@ -441,6 +441,71 @@
                     rows="2"
                 ></textarea>
 
+              <!-- LOYALTY REWARDS -->
+                <div class="checkout-loyalty-section"
+                    id="checkout-loyalty-section" hidden>
+
+                    <h3>Loyalty & Rewards</h3>
+
+                    <p>
+                        Use your loyalty points to get a discount.
+                    </p>
+
+                    <div class="loyalty-pin-row">
+                        <input
+                            type="password"
+                            id="loyalty-pin"
+                            placeholder="Enter your 6-digit PIN"
+                            inputmode="numeric"
+                            maxlength="6"
+                            autocomplete="off">
+                        
+                        <button type="button"
+                            id="check-loyalty-points-button">
+                            Check Points
+                        </button>
+                    </div>
+
+                    <p id="loyalty-message"
+                        role="status" aria-live="polite"></p>
+
+                    <div id="loyalty-redemption-controls" hidden>
+
+                        <p>
+                            Available Points:
+                            <strong id="loyalty-available-points">0</strong>
+                        </p>
+
+                        <label for="loyalty-points-to-redeem">
+                            Points to Redeem
+                        </label>
+
+                        <input
+                            type="number"
+                            id="loyalty-points-to-redeem"
+                            min="1"
+                            step="1"
+                            value="1">
+
+                        <p>
+                            Discount:
+                            <strong id="loyalty-discount-preview">0 MAD</strong>
+                        </p>
+
+                        <button type="button"
+                            id="apply-loyalty-points-button">
+                            Apply Points
+                        </button>
+
+                        <button type="button"
+                            id="remove-loyalty-points-button">
+                            Remove Discount
+                        </button>
+
+                    </div>
+                </div>
+
+                <!-- ORDER TOTAL -->
                 <div class="checkout-summary">
                     <span data-i18n="order-total">Order Total</span>
                     <strong id="checkout-total">0 MAD</strong>
