@@ -70,7 +70,7 @@ const defaultSettings = {
         "We believe every meal should be special. Our team prepares delicious food using carefully selected ingredients, bringing people together around the table.",
     aboutImage:
         "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1000&q=85",
-    whatsapp: "212600000000",
+   
     phone: "+212 600 000 000",
     address: "Your restaurant address",
     hours: "Every day: 10:00 - 23:00",
@@ -146,6 +146,8 @@ const defaultProducts = [
     }
 ];
 
+
+
 /* TRANSLATIONS */
 
 const translations = {
@@ -190,8 +192,7 @@ const translations = {
         "delivery-address": "Delivery Address",
         "order-notes": "Additional Notes (Optional)",
         "order-total": "Order Total",
-        "place-order": "Place Order via WhatsApp",
-        "whatsapp-note": "Your order details will be prepared for WhatsApp.",
+        "place-order": "Place Order",
         search: "Search dishes...",
         added: "Added to cart!",
         removed: "Item removed.",
@@ -201,10 +202,6 @@ const translations = {
         unavailable: "This item is unavailable.",
         popular: "Popular",
         quantity: "Quantity",
-        orderMessage: "Hello! I would like to place this order:",
-        whatsappReady: "WhatsApp opened with your order. Please review and send it.",
-        whatsappBlocked: "Please allow pop-ups to open WhatsApp.",
-        whatsappInvalid: "Please configure a valid restaurant WhatsApp number.",
         mainDishes: "Main Dishes",
         starters: "Starters",
         desserts: "Desserts",
@@ -273,8 +270,7 @@ const translations = {
         "delivery-address": "Adresse de livraison",
         "order-notes": "Notes supplémentaires (facultatif)",
         "order-total": "Total de la commande",
-        "place-order": "Commander via WhatsApp",
-        "whatsapp-note": "Les détails de votre commande seront préparés pour WhatsApp.",
+        "place-order": "Confirmer la commande",
         search: "Rechercher un plat...",
         added: "Ajouté au panier !",
         removed: "Article supprimé.",
@@ -284,10 +280,6 @@ const translations = {
         unavailable: "Cet article est indisponible.",
         popular: "Populaire",
         quantity: "Quantité",
-        orderMessage: "Bonjour ! Je souhaite passer cette commande :",
-        whatsappReady: "WhatsApp est ouvert avec votre commande. Vérifiez-la et envoyez-la.",
-        whatsappBlocked: "Veuillez autoriser les fenêtres pop-up pour ouvrir WhatsApp.",
-        whatsappInvalid: "Veuillez configurer un numéro WhatsApp valide.",
         mainDishes: "Plats principaux",
         starters: "Entrées",
         desserts: "Desserts",
@@ -356,8 +348,7 @@ const translations = {
         "delivery-address": "عنوان التوصيل",
         "order-notes": "ملاحظات إضافية (اختياري)",
         "order-total": "مجموع الطلب",
-        "place-order": "اطلب عبر واتساب",
-        "whatsapp-note": "سيتم تجهيز تفاصيل طلبك لإرسالها عبر واتساب.",
+        "place-order": "تأكيد الطلب",
         search: "ابحث عن الأطباق...",
         added: "تمت الإضافة إلى السلة!",
         removed: "تم حذف المنتج.",
@@ -367,10 +358,6 @@ const translations = {
         unavailable: "هذا المنتج غير متوفر.",
         popular: "الأكثر طلباً",
         quantity: "الكمية",
-        orderMessage: "السلام عليكم، أريد تقديم هذا الطلب:",
-        whatsappReady: "تم فتح واتساب مع تفاصيل طلبك. راجع الطلب وأرسله.",
-        whatsappBlocked: "يرجى السماح بالنوافذ المنبثقة لفتح واتساب.",
-        whatsappInvalid: "يرجى إعداد رقم واتساب صحيح للمطعم.",
         mainDishes: "الأطباق الرئيسية",
         starters: "المقبلات",
         desserts: "الحلويات",
@@ -398,6 +385,7 @@ const translations = {
         "review-stars": "نجوم"
     }
 };
+
 
 /* CATEGORY TRANSLATIONS */
 
@@ -554,15 +542,16 @@ async function loadRestaurantFromSupabase() {
             ? "before"
             : "after";
 
-        restaurantSettingsFromDB = {
-            name: data.name || defaultSettings.name,
-            logo: data.logo || defaultSettings.logo,
-            phone: data.phone || "",
-            whatsapp: data.whatsapp || "",
-            address: data.address || "",
-            hours: data.hours || "",
-            currency: data.currency || defaultSettings.currency,
-            currencyPosition,
+     
+restaurantSettingsFromDB = {
+    name: data.name || defaultSettings.name,
+    logo: data.logo || defaultSettings.logo,
+    phone: data.phone || "",
+    address: data.address || "",
+    hours: data.hours || "",
+    currency: data.currency || defaultSettings.currency,
+    currencyPosition,
+
 
             announcement: data.announcement || "",
             heroEyebrow: data.hero_eyebrow || "",
@@ -2200,78 +2189,6 @@ function openCheckout() {
     openModal("checkout-modal");
 }
 
-/* WHATSAPP MESSAGE */
-
-function createOrderMessage(
-    customer,
-    orderItems,
-    orderTotal,
-    loyaltyDiscount = 0,
-    loyaltyPoints = 0,
-    orderType = "delivery",
-    tableName = ""
-) {
-    let message = `${getText("orderMessage")}\n\n`;
-
-    message += `*${settings.name}*\n\n`;
-
-    /* ORDER TYPE */
-
-    const typeLabels = {
-        delivery: "Delivery",
-        dine_in: "Dine-in",
-        takeaway: "Takeaway"
-    };
-
-    message += `*Order Type:* ${typeLabels[orderType] || "Delivery"}\n`;
-
-    if (orderType === "dine_in" && tableName) {
-        message += `*Table:* ${tableName}\n`;
-    }
-
-    message += "\n";
-
-    /* ORDER ITEMS */
-
-    orderItems.forEach((item, index) => {
-        const subtotal = Number(item.price) * Number(item.quantity);
-
-        message += `${index + 1}. ${item.name}\n`;
-        message += `   ${getText("quantity")}: ${item.quantity}\n`;
-        message += `   ${formatPrice(subtotal)}\n\n`;
-    });
-
-    /* ORDER TOTAL */
-
-    const finalTotal = Math.max(
-        0,
-        Number(orderTotal) - Number(loyaltyDiscount)
-    );
-
-    message += `*Subtotal: ${formatPrice(orderTotal)}*\n`;
-
-    if (loyaltyDiscount > 0 && loyaltyPoints > 0) {
-        message += `*Loyalty Points Used: ${loyaltyPoints}*\n`;
-        message += `*Loyalty Discount: -${formatPrice(loyaltyDiscount)}*\n`;
-    }
-
-    message += `*${getText("total")}: ${formatPrice(finalTotal)}*\n\n`;
-
-    /* CUSTOMER INFORMATION */
-
-    message += `*${getText("full-name")}:* ${customer.name}\n`;
-    message += `*${getText("your-phone")}:* ${customer.phone}\n`;
-
-    if (orderType === "delivery" && customer.address) {
-        message += `*${getText("delivery-address")}:* ${customer.address}\n`;
-    }
-
-    if (customer.notes) {
-        message += `*${getText("order-notes")}:* ${customer.notes}\n`;
-    }
-
-    return message;
-}
 
 
    
@@ -2989,6 +2906,7 @@ async function showReceiptPage(token) {
 }
 
 
+
 /* SUBMIT ORDER */
 
 async function submitOrder(event) {
@@ -3076,16 +2994,6 @@ async function submitOrder(event) {
         return;
     }
 
-    /* VERIFY WHATSAPP */
-
-    const whatsappNumber = String(settings.whatsapp || "")
-        .replace(/\D/g, "");
-
-    if (!whatsappNumber || whatsappNumber.length < 8) {
-        showToast(getText("whatsappInvalid"));
-        return;
-    }
-
     if (typeof supabaseClient === "undefined") {
         showToast("Supabase connection is missing.");
         return;
@@ -3109,15 +3017,6 @@ async function submitOrder(event) {
             );
             return;
         }
-    }
-
-    /* OPEN WHATSAPP WINDOW */
-
-    const whatsappWindow = window.open("about:blank", "_blank");
-
-    if (!whatsappWindow) {
-        showToast(getText("whatsappBlocked"));
-        return;
     }
 
     try {
@@ -3298,30 +3197,6 @@ async function submitOrder(event) {
 
         const receiptURL = createReceiptURL(trackingToken);
 
-        /* CREATE WHATSAPP MESSAGE */
-
-        const message = createOrderMessage(
-            customer,
-            verifiedItems,
-            orderTotal,
-            appliedDiscount,
-            appliedPoints,
-            orderType,
-            orderType === "dine_in" ? currentTableName : ""
-        );
-
-        const completeMessage =
-            message +
-            "\n\nOrder ID: " + orderId +
-            "\nOrder Receipt: " + receiptURL;
-
-        const whatsappURL =
-            `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(completeMessage)}`;
-
-        /* OPEN WHATSAPP */
-
-        whatsappWindow.location.href = whatsappURL;
-
         /* CLEAR CART AFTER SUCCESSFUL ORDER */
 
         cart = [];
@@ -3343,7 +3218,7 @@ async function submitOrder(event) {
             );
         } else {
             showToast(
-                "Order saved successfully! WhatsApp is ready."
+                "Order submitted successfully!"
             );
         }
 
@@ -3359,21 +3234,12 @@ async function submitOrder(event) {
             finalTotal
         });
 
-        /* SHOW ORDER QR */
+        /* SHOW ORDER CONFIRMATION */
 
         await showOrderConfirmation(orderId, receiptURL);
 
     } catch (error) {
         console.error("Submit order error:", error);
-
-        try {
-            whatsappWindow.close();
-        } catch (closeError) {
-            console.warn(
-                "Could not close WhatsApp window:",
-                closeError
-            );
-        }
 
         showToast(error.message || "Could not save your order.");
     }
