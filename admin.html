@@ -27,35 +27,42 @@
             </div>
         </div>
 
-        <nav class="sidebar-nav">
+       
+<nav class="sidebar-nav">
 
-            <button class="nav-link active" data-section="dashboard">
-                <span>⌂</span> Dashboard
-            </button>
+    <button class="nav-link active" data-section="dashboard">
+        <span>⌂</span> Dashboard
+    </button>
 
-            <button class="nav-link" data-section="products">
-                <span>▦</span> Products
-            </button>
+    <button class="nav-link" data-section="products">
+        <span>▦</span> Products
+    </button>
 
-            <button class="nav-link" data-section="orders">
-                <span>◷</span> Orders
-            </button>
+    <button class="nav-link" data-section="orders">
+        <span>◷</span> Orders
+    </button>
 
-            <button class="nav-link" data-section="archive">
-                <span>▣</span> Archive
-            </button>
-            <button class="nav-link" data-section="reviews">
-    <span>★</span> Product Reviews
-</button>
+    <button class="nav-link" data-section="tables">
+        <span>▤</span> Tables
+    </button>
 
-            <button class="nav-link" data-section="loyalty">
-    <span>★</span> Loyalty Customers
-</button>
-            <button class="nav-link" data-section="settings">
-                <span>⚙</span> Store Settings
-            </button>
+    <button class="nav-link" data-section="archive">
+        <span>▣</span> Archive
+    </button>
 
-        </nav>
+    <button class="nav-link" data-section="reviews">
+        <span>★</span> Product Reviews
+    </button>
+
+    <button class="nav-link" data-section="loyalty">
+        <span>★</span> Loyalty Customers
+    </button>
+
+    <button class="nav-link" data-section="settings">
+        <span>⚙</span> Store Settings
+    </button>
+
+</nav>
 
         <div class="sidebar-bottom">
 
@@ -379,7 +386,87 @@
             </div>
 
 
-                
+          
+<!-- TABLES -->
+
+<section class="admin-section" id="tables-section">
+
+    <div class="section-heading">
+        <div>
+            <span class="section-eyebrow">DINE-IN MANAGEMENT</span>
+            <h2>Restaurant Tables</h2>
+            <p>Add and manage your restaurant tables and their QR codes.</p>
+        </div>
+    </div>
+
+    <div class="dashboard-panel">
+
+        <div class="panel-heading">
+            <div>
+                <h3>Add New Table</h3>
+                <p>Create a table with its own unique QR code.</p>
+            </div>
+        </div>
+
+        <form id="add-table-form">
+
+            <div class="form-grid">
+
+                <div class="form-group">
+                    <label for="new-table-name">Table Name</label>
+                    <input
+                        type="text"
+                        id="new-table-name"
+                        placeholder="Example: Table 01"
+                        maxlength="50"
+                        required
+                    >
+                </div>
+
+            </div>
+
+            <button type="submit" class="primary-button">
+                + Add Table
+            </button>
+
+        </form>
+
+    </div>
+
+    <div class="dashboard-panel">
+
+        <div class="panel-heading">
+            <div>
+                <h3>All Tables</h3>
+                <p>Manage your tables and print their QR codes.</p>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Table Name</th>
+                        <th>Status</th>
+                        <th>QR Code</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody id="tables-table-body">
+                    <tr>
+                        <td colspan="4">No tables yet.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+
+    </div>
+
+</section>
+      
 
             <!-- ARCHIVE -->
 
