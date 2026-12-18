@@ -440,6 +440,11 @@ async function loadLocalSettings() {
         tiktok: data.tiktok || "",
         youtube: data.youtube || "",
         loyaltyEnabled: data.loyalty_enabled === true,
+       
+        deliveryEnabled: data.delivery_enabled !== false,
+        dineInEnabled: data.dine_in_enabled === true,
+        takeawayEnabled: data.takeaway_enabled === true,
+       
         loyaltyPointsPerOrder: data.loyalty_points_per_order ?? 1,
         loyaltyRewardPoints: data.loyalty_reward_points ?? 10,
         loyaltyRewardDiscount: data.loyalty_reward_discount ?? 10,
@@ -2149,6 +2154,7 @@ async function toggleProductAvailability(id) {
     }
 }
 
+
 /* SETTINGS FORM */
 
 function applySettingsToForm() {
@@ -2185,33 +2191,71 @@ function applySettingsToForm() {
         }
     });
 
-   const loyaltyInput = getElement("setting-loyalty-enabled");
+    /* ORDER METHODS */
 
-if (loyaltyInput) {
-    loyaltyInput.value = settings.loyaltyEnabled ? "true" : "false";
+    const deliveryInput = getElement("setting-delivery-enabled");
+    const dineInInput = getElement("setting-dine-in-enabled");
+    const takeawayInput = getElement("setting-takeaway-enabled");
+
+    if (deliveryInput) {
+        deliveryInput.value =
+            settings.deliveryEnabled === false ? "false" : "true";
+    }
+
+    if (dineInInput) {
+        dineInInput.value =
+            settings.dineInEnabled === true ? "true" : "false";
+    }
+
+    if (takeawayInput) {
+        takeawayInput.value =
+            settings.takeawayEnabled === true ? "true" : "false";
+    }
+
+    /* LOYALTY SETTINGS */
+
+    const loyaltyInput = getElement("setting-loyalty-enabled");
+
+    if (loyaltyInput) {
+        loyaltyInput.value =
+            settings.loyaltyEnabled ? "true" : "false";
+    }
+
+    const pointsPerOrderInput =
+        getElement("setting-loyalty-points-per-order");
+
+    const rewardPointsInput =
+        getElement("setting-loyalty-reward-points");
+
+    const rewardDiscountInput =
+        getElement("setting-loyalty-reward-discount");
+
+    const rewardsEnabledInput =
+        getElement("setting-loyalty-rewards-enabled");
+
+    if (pointsPerOrderInput) {
+        pointsPerOrderInput.value =
+            settings.loyaltyPointsPerOrder ?? 1;
+    }
+
+    if (rewardPointsInput) {
+        rewardPointsInput.value =
+            settings.loyaltyRewardPoints ?? 10;
+    }
+
+    if (rewardDiscountInput) {
+        rewardDiscountInput.value =
+            settings.loyaltyRewardDiscount ?? 10;
+    }
+
+    if (rewardsEnabledInput) {
+        rewardsEnabledInput.value =
+            settings.loyaltyRewardsEnabled === false
+                ? "false"
+                : "true";
+    }
 }
 
-const pointsPerOrderInput = getElement("setting-loyalty-points-per-order");
-const rewardPointsInput = getElement("setting-loyalty-reward-points");
-const rewardDiscountInput = getElement("setting-loyalty-reward-discount");
-const rewardsEnabledInput = getElement("setting-loyalty-rewards-enabled");
-
-if (pointsPerOrderInput) {
-    pointsPerOrderInput.value = settings.loyaltyPointsPerOrder ?? 1;
-}
-
-if (rewardPointsInput) {
-    rewardPointsInput.value = settings.loyaltyRewardPoints ?? 10;
-}
-
-if (rewardDiscountInput) {
-    rewardDiscountInput.value = settings.loyaltyRewardDiscount ?? 10;
-}
-
-if (rewardsEnabledInput) {
-    rewardsEnabledInput.value = settings.loyaltyRewardsEnabled === false ? "false" : "true";
-}
-}
 
 /* SAVE SETTINGS */
 
