@@ -7,18 +7,26 @@
    PRODUCT REVIEWS
 ========================================= */
 
-/* MULTI-RESTAURANT */
+
+/* MULTI-RESTAURANT + TABLE QR */
+
+const urlParams = new URLSearchParams(window.location.search);
 
 const STORE_SLUG = (
-    new URLSearchParams(window.location.search).get("restaurant") || ""
+    urlParams.get("restaurant") || ""
 ).trim().toLowerCase();
 
 const RECEIPT_TOKEN = (
-    new URLSearchParams(window.location.search).get("receipt") || ""
+    urlParams.get("receipt") || ""
+).trim();
+
+const TABLE_QR_TOKEN = (
+    urlParams.get("table") || ""
 ).trim();
 
 let currentRestaurantId = null;
 let currentRestaurantSlug = STORE_SLUG;
+
 
 /* LOYALTY CHECKOUT STATE */
 
@@ -503,6 +511,7 @@ function migrateLegacyStorage() {
 /* LOAD RESTAURANT FROM SUPABASE */
 
 
+
 async function loadRestaurantFromSupabase() {
     if (!currentRestaurantSlug) {
         console.error("Restaurant slug is missing.");
@@ -552,6 +561,7 @@ async function loadRestaurantFromSupabase() {
             hours: data.hours || "",
             currency: data.currency || defaultSettings.currency,
             currencyPosition,
+
             announcement: data.announcement || "",
             heroEyebrow: data.hero_eyebrow || "",
             heroTitle: data.hero_title || "",
@@ -562,19 +572,30 @@ async function loadRestaurantFromSupabase() {
             aboutDescription: data.about_description || "",
             footerDescription: data.footer_description || "",
 
-          instagram: data.instagram || "",
-facebook: data.facebook || "",
-tiktok: data.tiktok || "",
-youtube: data.youtube || "",
+            instagram: data.instagram || "",
+            facebook: data.facebook || "",
+            tiktok: data.tiktok || "",
+            youtube: data.youtube || "",
 
-loyaltyEnabled: data.loyalty_enabled === true,
-loyaltyPointsPerOrder: Number(data.loyalty_points_per_order) || 1,
-loyaltyRewardPoints: Number(data.loyalty_reward_points) || 10,
-loyaltyRewardDiscount: Number(data.loyalty_reward_discount) || 10,
-loyaltyRewardsEnabled: data.loyalty_rewards_enabled !== false
+            /* ORDER METHODS */
+            deliveryEnabled: data.delivery_enabled !== false,
+            dineInEnabled: data.dine_in_enabled === true,
+            takeawayEnabled: data.takeaway_enabled === true,
+
+            /* LOYALTY */
+            loyaltyEnabled: data.loyalty_enabled === true,
+            loyaltyPointsPerOrder:
+                Number(data.loyalty_points_per_order) || 1,
+            loyaltyRewardPoints:
+                Number(data.loyalty_reward_points) || 10,
+            loyaltyRewardDiscount:
+                Number(data.loyalty_reward_discount) || 10,
+            loyaltyRewardsEnabled:
+                data.loyalty_rewards_enabled !== false
         };
 
         console.log("Restaurant loaded:", currentRestaurantSlug);
+
         return true;
 
     } catch (error) {
@@ -582,6 +603,7 @@ loyaltyRewardsEnabled: data.loyalty_rewards_enabled !== false
         return false;
     }
 }
+
 /* INITIALIZE DATA */
 
 function initializeData() {
@@ -2078,6 +2100,7 @@ function openCheckout() {
 
     openModal("checkout-modal");
 }
+
 /* WHATSAPP MESSAGE */
 
 function createOrderMessage(
@@ -2085,11 +2108,31 @@ function createOrderMessage(
     orderItems,
     orderTotal,
     loyaltyDiscount = 0,
-    loyaltyPoints = 0
+    loyaltyPoints = 0,
+    orderType = "delivery",
+    tableName = ""
 ) {
     let message = `${getText("orderMessage")}\n\n`;
 
     message += `*${settings.name}*\n\n`;
+
+    /* ORDER TYPE */
+
+    const typeLabels = {
+        delivery: "Delivery",
+        dine_in: "Dine-in",
+        takeaway: "Takeaway"
+    };
+
+    message += `*Order Type:* ${typeLabels[orderType] || "Delivery"}\n`;
+
+    if (orderType === "dine_in" && tableName) {
+        message += `*Table:* ${tableName}\n`;
+    }
+
+    message += "\n";
+
+    /* ORDER ITEMS */
 
     orderItems.forEach((item, index) => {
         const subtotal = Number(item.price) * Number(item.quantity);
@@ -2098,6 +2141,8 @@ function createOrderMessage(
         message += `   ${getText("quantity")}: ${item.quantity}\n`;
         message += `   ${formatPrice(subtotal)}\n\n`;
     });
+
+    /* TOTALS */
 
     const finalTotal = Math.max(
         0,
@@ -2112,9 +2157,15 @@ function createOrderMessage(
     }
 
     message += `*${getText("total")}: ${formatPrice(finalTotal)}*\n\n`;
+
+    /* CUSTOMER DETAILS */
+
     message += `*${getText("full-name")}:* ${customer.name}\n`;
     message += `*${getText("your-phone")}:* ${customer.phone}\n`;
-    message += `*${getText("delivery-address")}:* ${customer.address}\n`;
+
+    if (orderType === "delivery" && customer.address) {
+        message += `*${getText("delivery-address")}:* ${customer.address}\n`;
+    }
 
     if (customer.notes) {
         message += `*${getText("order-notes")}:* ${customer.notes}\n`;
@@ -2122,6 +2173,7 @@ function createOrderMessage(
 
     return message;
 }
+
 
 /* QR CODE LIBRARY */
 
