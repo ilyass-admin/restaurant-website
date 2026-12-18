@@ -554,10 +554,16 @@ async function loadRestaurantFromSupabase() {
             aboutDescription: data.about_description || "",
             footerDescription: data.footer_description || "",
 
-            instagram: data.instagram || "",
-            facebook: data.facebook || "",
-            tiktok: data.tiktok || "",
-            youtube: data.youtube || ""
+          instagram: data.instagram || "",
+facebook: data.facebook || "",
+tiktok: data.tiktok || "",
+youtube: data.youtube || "",
+
+loyaltyEnabled: data.loyalty_enabled === true,
+loyaltyPointsPerOrder: Number(data.loyalty_points_per_order) || 1,
+loyaltyRewardPoints: Number(data.loyalty_reward_points) || 10,
+loyaltyRewardDiscount: Number(data.loyalty_reward_discount) || 10,
+loyaltyRewardsEnabled: data.loyalty_rewards_enabled !== false
         };
 
         console.log("Restaurant loaded:", currentRestaurantSlug);
