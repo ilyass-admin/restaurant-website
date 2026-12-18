@@ -2199,6 +2199,7 @@ function openCheckout() {
 
     openModal("checkout-modal");
 }
+
 /* WHATSAPP MESSAGE */
 
 function createOrderMessage(
@@ -2210,9 +2211,9 @@ function createOrderMessage(
     orderType = "delivery",
     tableName = ""
 ) {
-    let message = ${getText("orderMessage")}\n\n;
+    let message = `${getText("orderMessage")}\n\n`;
 
-    message += *${settings.name}*\n\n;
+    message += `*${settings.name}*\n\n`;
 
     /* ORDER TYPE */
 
@@ -2222,10 +2223,10 @@ function createOrderMessage(
         takeaway: "Takeaway"
     };
 
-    message += *Order Type:* ${typeLabels[orderType] || "Delivery"}\n;
+    message += `*Order Type:* ${typeLabels[orderType] || "Delivery"}\n`;
 
     if (orderType === "dine_in" && tableName) {
-        message += *Table:* ${tableName}\n;
+        message += `*Table:* ${tableName}\n`;
     }
 
     message += "\n";
@@ -2235,10 +2236,43 @@ function createOrderMessage(
     orderItems.forEach((item, index) => {
         const subtotal = Number(item.price) * Number(item.quantity);
 
-        message += ${index + 1}. ${item.name}\n;
-        message +=    ${getText("quantity")}: ${item.quantity}\n;
-        message +=    ${formatPrice(subtotal)}\n\n;
+        message += `${index + 1}. ${item.name}\n`;
+        message += `   ${getText("quantity")}: ${item.quantity}\n`;
+        message += `   ${formatPrice(subtotal)}\n\n`;
     });
+
+    /* ORDER TOTAL */
+
+    const finalTotal = Math.max(
+        0,
+        Number(orderTotal) - Number(loyaltyDiscount)
+    );
+
+    message += `*Subtotal: ${formatPrice(orderTotal)}*\n`;
+
+    if (loyaltyDiscount > 0 && loyaltyPoints > 0) {
+        message += `*Loyalty Points Used: ${loyaltyPoints}*\n`;
+        message += `*Loyalty Discount: -${formatPrice(loyaltyDiscount)}*\n`;
+    }
+
+    message += `*${getText("total")}: ${formatPrice(finalTotal)}*\n\n`;
+
+    /* CUSTOMER INFORMATION */
+
+    message += `*${getText("full-name")}:* ${customer.name}\n`;
+    message += `*${getText("your-phone")}:* ${customer.phone}\n`;
+
+    if (orderType === "delivery" && customer.address) {
+        message += `*${getText("delivery-address")}:* ${customer.address}\n`;
+    }
+
+    if (customer.notes) {
+        message += `*${getText("order-notes")}:* ${customer.notes}\n`;
+    }
+
+    return message;
+}
+
 
     /* TOTALS */
 
