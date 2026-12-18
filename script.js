@@ -20,6 +20,13 @@ const RECEIPT_TOKEN = (
 let currentRestaurantId = null;
 let currentRestaurantSlug = STORE_SLUG;
 
+/* LOYALTY CHECKOUT STATE */
+
+let loyaltyVerifiedPin = null;
+let loyaltyAvailablePoints = 0;
+let loyaltyPointsToRedeem = 0;
+let loyaltyDiscountAmount = 0;
+
 console.log("STORE DEBUG:", {
     url: window.location.href,
     slug: STORE_SLUG,
