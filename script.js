@@ -2836,6 +2836,7 @@ async function showReceiptPage(token) {
     }
 }
 
+
 /* SUBMIT ORDER */
 async function submitOrder(event) {
     event.preventDefault();
@@ -2910,7 +2911,7 @@ async function submitOrder(event) {
     }
 
     try {
-        /* VERIFY PRODUCTS */
+        /* VERIFY PRODUCTS FROM DATABASE */
 
         const productIds = [...new Set(
             items.map(item => String(item.id))
@@ -2924,7 +2925,9 @@ async function submitOrder(event) {
                 .eq("restaurant_id", currentRestaurantId);
 
         if (productsError) {
-            throw new Error("Products error: " + productsError.message);
+            throw new Error(
+                "Products error: " + productsError.message
+            );
         }
 
         if (
@@ -2936,22 +2939,7 @@ async function submitOrder(event) {
             );
         }
 
-        /* VERIFY RESTAURANT */
-
-        const restaurantIds = [
-            ...new Set(
-                databaseProducts.map(product => String(product.restaurant_id))
-            )
-        ];
-
-        if (
-            restaurantIds.length !== 1 ||
-            restaurantIds[0] !== String(currentRestaurantId)
-        ) {
-            throw new Error("Restaurant information is invalid.");
-        }
-
-        /* VERIFY PRICES AND QUANTITIES */
+        /* VERIFY PRODUCT DATA */
 
         const verifiedItems = items.map(item => {
             const databaseProduct = databaseProducts.find(product => {
@@ -2962,7 +2950,14 @@ async function submitOrder(event) {
                 throw new Error("A product could not be found.");
             }
 
-            if (databaseProduct.available === false) {
+            if (
+                String(databaseProduct.restaurant_id) !==
+                String(currentRestaurantId)
+            ) {
+                throw new Error("Restaurant information is invalid.");
+            }
+
+            if (databaseProduct.available !== true) {
                 throw new Error("A product is unavailable.");
             }
 
@@ -2986,92 +2981,76 @@ async function submitOrder(event) {
             };
         });
 
-        const orderTotal = verifiedItems.reduce((total, item) => {
-            return total + item.price * item.quantity;
-        }, 0);
+        /* PREPARE DATABASE ITEMS */
 
-        /* GENERATE ORDER ID AND PRIVATE TOKEN */
-
-        const orderId = crypto.randomUUID();
-        const trackingToken = crypto.randomUUID();
-
-        /* SAVE ORDER WITH ORIGINAL TOTAL */
-
-        const { error: orderError } = await supabaseClient
-            .from("orders")
-            .insert({
-                id: orderId,
-                tracking_token: trackingToken,
-                restaurant_id: currentRestaurantId,
-                customer_name: customer.name,
-                customer_phone: customer.phone,
-                customer_address: customer.address,
-                notes: customer.notes,
-                total: orderTotal,
-                status: "pending"
-            });
-
-        if (orderError) {
-            throw new Error("Order save error: " + orderError.message);
-        }
-
-        /* SAVE ORDER ITEMS */
-
-        const orderItems = verifiedItems.map(item => ({
-            order_id: orderId,
-            product_name: item.name,
-            quantity: item.quantity,
-            unit_price: item.price
+        const orderItemsForDatabase = verifiedItems.map(item => ({
+            id: item.id,
+            quantity: item.quantity
         }));
 
-        const { error: itemsError } = await supabaseClient
-            .from("order_items")
-            .insert(orderItems);
+        /* CREATE ORDER AND APPLY LOYALTY */
 
-        if (itemsError) {
+        const { data: orderData, error: orderError } =
+            await supabaseClient.rpc(
+                "create_order_with_loyalty",
+                {
+                    p_restaurant_id: currentRestaurantId,
+                    p_customer_name: customer.name,
+                    p_customer_phone: customer.phone,
+                    p_customer_address: customer.address,
+                    p_notes: customer.notes,
+                    p_items: orderItemsForDatabase,
+                    p_points_to_redeem: redeemingPoints
+                        ? loyaltyPointsToRedeem
+                        : 0,
+                    p_pin: redeemingPoints
+                        ? loyaltyVerifiedPin
+                        : null
+                }
+            );
+
+        if (orderError) {
+            console.error("Order creation error:", orderError);
             throw new Error(
-                "Order saved, but order items failed: " +
-                itemsError.message
+                "Could not create your order. Please try again."
             );
         }
 
-        /* REDEEM LOYALTY POINTS */
+        if (!orderData || orderData.success !== true) {
+            const reason = orderData?.reason;
 
-        let appliedDiscount = 0;
-        let appliedPoints = 0;
-        let finalTotal = orderTotal;
-
-        if (redeemingPoints) {
-            const { data: redemptionData, error: redemptionError } =
-                await supabaseClient.rpc(
-                    "redeem_loyalty_points",
-                    {
-                        p_tracking_token: trackingToken,
-                        p_customer_phone: customer.phone,
-                        p_pin: loyaltyVerifiedPin,
-                        p_points_to_redeem: loyaltyPointsToRedeem
-                    }
-                );
-
-            if (redemptionError) {
-                console.error(
-                    "Loyalty redemption error:",
-                    redemptionError
-                );
-            } else if (redemptionData?.success === true) {
-                appliedDiscount = Number(redemptionData.discount) || 0;
-                appliedPoints = Number(redemptionData.points_redeemed) || 0;
-                finalTotal = Number(redemptionData.new_total);
-
-                if (!Number.isFinite(finalTotal)) {
-                    throw new Error("Invalid final order total.");
-                }
-            } else {
-                console.warn(
-                    "Loyalty redemption was not applied:",
-                    redemptionData
-                );
+            if (reason === "insufficient_points") {
+                throw new Error("You do not have enough loyalty points.");
             }
+
+            if (reason === "invalid_discount") {
+                throw new Error("The loyalty discount is invalid.");
+            }
+
+            throw new Error(
+                "Order was not created. Please check your loyalty PIN and try again."
+            );
+        }
+
+        /* VERIFY RETURNED ORDER DATA */
+
+        const orderId = orderData.order_id;
+        const trackingToken = orderData.tracking_token;
+
+        const orderTotal = Number(orderData.subtotal);
+        const appliedDiscount = Number(orderData.discount) || 0;
+        const appliedPoints = Number(orderData.points_redeemed) || 0;
+        const finalTotal = Number(orderData.final_total);
+
+        if (
+            !orderId ||
+            !trackingToken ||
+            !Number.isFinite(orderTotal) ||
+            !Number.isFinite(finalTotal)
+        ) {
+            throw new Error(
+                "The order was created, but its confirmation data is invalid. Contact the restaurant."
+            );
         }
 
         /* CREATE RECEIPT LINK */
@@ -3100,7 +3079,7 @@ async function submitOrder(event) {
 
         whatsappWindow.location.href = whatsappURL;
 
-        /* CLEAR CART AFTER SUCCESSFUL SAVE */
+        /* CLEAR CART AFTER SUCCESSFUL ORDER */
 
         cart = [];
         saveCart();
@@ -3119,12 +3098,10 @@ async function submitOrder(event) {
             showToast(
                 "Order saved! Loyalty discount applied successfully."
             );
-        } else if (redeemingPoints) {
-            showToast(
-                "Order saved, but loyalty discount was not applied. Full price remains."
-            );
         } else {
-            showToast("Order saved successfully! WhatsApp is ready.");
+            showToast(
+                "Order saved successfully! WhatsApp is ready."
+            );
         }
 
         console.log("Order saved successfully:", {
@@ -3145,7 +3122,10 @@ async function submitOrder(event) {
         try {
             whatsappWindow.close();
         } catch (closeError) {
-            console.warn("Could not close WhatsApp window:", closeError);
+            console.warn(
+                "Could not close WhatsApp window:",
+                closeError
+            );
         }
 
         showToast(error.message || "Could not save your order.");
