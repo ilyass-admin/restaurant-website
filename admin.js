@@ -2252,6 +2252,23 @@ async function handleSettingsSubmit(event) {
         }
     });
 
+    /* ORDER METHODS */
+
+    const deliveryInput = getElement("setting-delivery-enabled");
+    const dineInInput = getElement("setting-dine-in-enabled");
+    const takeawayInput = getElement("setting-takeaway-enabled");
+
+    if (!deliveryInput || !dineInInput || !takeawayInput) {
+        showToast("Order methods settings are missing.");
+        return;
+    }
+
+    updatedSettings.deliveryEnabled = deliveryInput.value === "true";
+    updatedSettings.dineInEnabled = dineInInput.value === "true";
+    updatedSettings.takeawayEnabled = takeawayInput.value === "true";
+
+    /* LOYALTY SETTINGS */
+
     const loyaltyInput = getElement("setting-loyalty-enabled");
 
     updatedSettings.loyaltyEnabled =
@@ -2281,10 +2298,13 @@ async function handleSettingsSubmit(event) {
     updatedSettings.loyaltyPointsPerOrder = pointsPerOrder;
     updatedSettings.loyaltyRewardPoints = rewardPoints;
     updatedSettings.loyaltyRewardDiscount = rewardDiscount;
+
     updatedSettings.loyaltyRewardsEnabled =
         rewardsEnabledInput
             ? rewardsEnabledInput.value === "true"
             : true;
+
+    /* STORE SLUG */
 
     const slugInput = getElement("setting-slug");
     const newSlug = normalizeSlug(slugInput?.value);
@@ -2298,6 +2318,8 @@ async function handleSettingsSubmit(event) {
         showToast("Please enter a valid store URL name.");
         return;
     }
+
+    /* DATABASE SETTINGS */
 
     const databaseSettings = {
         name: updatedSettings.name,
@@ -2327,6 +2349,10 @@ async function handleSettingsSubmit(event) {
         loyalty_reward_points: updatedSettings.loyaltyRewardPoints,
         loyalty_reward_discount: updatedSettings.loyaltyRewardDiscount,
         loyalty_rewards_enabled: updatedSettings.loyaltyRewardsEnabled,
+
+        delivery_enabled: updatedSettings.deliveryEnabled,
+        dine_in_enabled: updatedSettings.dineInEnabled,
+        takeaway_enabled: updatedSettings.takeawayEnabled,
 
         slug: newSlug
     };
@@ -2370,6 +2396,8 @@ async function handleSettingsSubmit(event) {
         showToast("Something went wrong.");
     }
 }
+
+
 
 /* NAVIGATION */
 
