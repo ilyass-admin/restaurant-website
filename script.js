@@ -1986,30 +1986,38 @@ function renderReviewModalContentAfterLanguageChange() {
 
 /* CHECKOUT */
 
-async function loadCustomerLoyaltyPoints(phone) {
+async function loadCustomerLoyaltyPoints(phone, pin) {
     if (
         !currentRestaurantId ||
+        !currentRestaurantSlug ||
         !restaurantSettings.loyaltyEnabled ||
         !restaurantSettings.loyaltyRewardsEnabled ||
-        !phone
+        !phone ||
+        !/^\d{6}$/.test(String(pin || ""))
     ) {
         return null;
     }
 
     try {
-        const { data, error } = await supabaseClient
-            .from("loyalty_accounts")
-            .select("points_balance")
-            .eq("restaurant_id", currentRestaurantId)
-            .eq("customer_phone", phone.trim())
-            .maybeSingle();
+        const { data, error } = await supabaseClient.rpc(
+            "verify_loyalty_pin",
+            {
+                p_restaurant_slug: currentRestaurantSlug,
+                p_customer_phone: phone.trim(),
+                p_pin: String(pin)
+            }
+        );
 
         if (error) throw error;
 
-        return Number(data?.points_balance) || 0;
+        if (!data || data.success !== true) {
+            return null;
+        }
+
+        return Number(data.points_balance) || 0;
 
     } catch (error) {
-        console.error("Loyalty points loading error:", error);
+        console.error("Loyalty PIN verification error:", error);
         return null;
     }
 }
