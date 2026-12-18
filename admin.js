@@ -1122,6 +1122,136 @@ async function loadProductReviewsFromSupabase() {
         `;
     }).join("");
 }
+/* LOYALTY CUSTOMERS */
+
+async function loadLoyaltyCustomersFromSupabase() {
+    const tbody = getElement("loyalty-customers-table-body");
+
+    if (!tbody || !currentRestaurantId) return;
+
+    tbody.innerHTML = `
+        <tr>
+            <td colspan="6">Loading loyalty customers...</td>
+        </tr>
+    `;
+
+    const { data, error } = await supabaseClient
+        .from("loyalty_accounts")
+        .select(`
+            id,
+            customer_name,
+            customer_phone,
+            points_balance,
+            lifetime_points,
+            pin_hash,
+            created_at
+        `)
+        .eq("restaurant_id", currentRestaurantId)
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        console.error("Loyalty customers loading error:", error);
+
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6">Could not load loyalty customers.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6">No loyalty customers yet.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    const safe = value => String(value ?? "").replace(
+        /[&<>"']/g,
+        character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[character]
+    );
+
+    tbody.innerHTML = data.map(customer => {
+        const pinStatus = customer.pin_hash
+            ? "PIN Set"
+            : "No PIN";
+
+        const buttonText = customer.pin_hash
+            ? "Change PIN"
+            : "Set PIN";
+
+        return `
+            <tr>
+                <td>${safe(customer.customer_name)}</td>
+                <td>${safe(customer.customer_phone)}</td>
+                <td>${Number(customer.points_balance) || 0}</td>
+                <td>${Number(customer.lifetime_points) || 0}</td>
+                <td>${pinStatus}</td>
+                <td>
+                    <button
+                        type="button"
+                        data-loyalty-set-pin="${safe(customer.id)}"
+                    >
+                        ${buttonText}
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+/* SET LOYALTY CUSTOMER PIN */
+
+async function setLoyaltyCustomerPin(accountId) {
+    const pin = prompt("Enter a new 6-digit customer PIN:");
+
+    if (pin === null) return;
+
+    if (!/^\d{6}$/.test(pin)) {
+        showToast("PIN must contain exactly 6 digits.");
+        return;
+    }
+
+    const confirmation = prompt("Confirm the 6-digit PIN:");
+
+    if (confirmation === null) return;
+
+    if (pin !== confirmation) {
+        showToast("PIN confirmation does not match.");
+        return;
+    }
+
+    const { data, error } = await supabaseClient.rpc(
+        "admin_set_loyalty_pin",
+        {
+            p_account_id: accountId,
+            p_pin: pin
+        }
+    );
+
+    if (error) {
+        console.error("Set loyalty PIN error:", error);
+        showToast("Could not set customer PIN.");
+        return;
+    }
+
+    if (!data || data.success !== true) {
+        showToast(data?.message || "Could not set customer PIN.");
+        return;
+    }
+
+    showToast("Customer PIN saved successfully.");
+
+    await loadLoyaltyCustomersFromSupabase();
+}
 
 /* APPROVE PRODUCT REVIEW */
 
@@ -1585,6 +1715,7 @@ async function initializeAdmin() {
 
     await loadOrdersFromSupabase();
    await loadProductReviewsFromSupabase();
+   await loadLoyaltyCustomersFromSupabase();
 
     setupAdminEvents();
 
@@ -2256,14 +2387,15 @@ function showSection(sectionName) {
 
     target.classList.add("active");
 
-  const titles = {
-    dashboard: "Dashboard",
-    products: "Products",
-    orders: "Orders",
-    archive: "Archive",
-    reviews: "Product Reviews",
-    settings: "Store Settings"
-};
+    const titles = {
+        dashboard: "Dashboard",
+        products: "Products",
+        orders: "Orders",
+        archive: "Archive",
+        reviews: "Product Reviews",
+        loyalty: "Loyalty Customers",
+        settings: "Store Settings"
+    };
 
     const pageTitle = getElement("page-title");
 
@@ -2273,7 +2405,6 @@ function showSection(sectionName) {
 
     closeSidebar();
 }
-
 /* SIDEBAR */
 
 function toggleSidebar() {
@@ -2384,6 +2515,20 @@ getElement("reviews-table-body")?.addEventListener("click", event => {
         deleteProductReview(deleteButton.dataset.reviewDelete);
     }
 });
+   /* LOYALTY CUSTOMER PIN ACTION */
+
+getElement("loyalty-customers-table-body")?.addEventListener(
+    "click",
+    event => {
+        const pinButton = event.target.closest("[data-loyalty-set-pin]");
+
+        if (!pinButton) return;
+
+        setLoyaltyCustomerPin(
+            pinButton.dataset.loyaltySetPin
+        );
+    }
+);
     /* ORDER DETAILS CLOSE */
 
     getElement("close-order-details")?.addEventListener("click", () => {
