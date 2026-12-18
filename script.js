@@ -2056,6 +2056,7 @@ function openCheckout() {
     /* RESET PREVIOUS LOYALTY SESSION */
 
     loyaltyVerifiedPin = null;
+    loyaltyVerifiedPhone = "";
     loyaltyAvailablePoints = 0;
     loyaltyPointsToRedeem = 0;
     loyaltyDiscountAmount = 0;
@@ -2070,6 +2071,7 @@ function openCheckout() {
 
     if (pointsInput) pointsInput.value = "1";
     if (pointsDisplay) pointsDisplay.textContent = "0";
+
     if (discountPreview) {
         discountPreview.textContent = formatPrice(0);
     }
