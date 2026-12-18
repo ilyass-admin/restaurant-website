@@ -3200,18 +3200,12 @@ function setupEventListeners() {
         openCheckout
     );
 
-    /* CHECKOUT FORM */
-
-    getElement("checkout-form")?.addEventListener(
-        "submit",
-        submitOrder
-    );
    /* CHECKOUT FORM */
 
-    getElement("checkout-form")?.addEventListener(
-        "submit",
-        submitOrder
-    );
+getElement("checkout-form")?.addEventListener(
+    "submit",
+    submitOrder
+);
 
     /* CHECK LOYALTY POINTS */
 
@@ -3650,7 +3644,7 @@ async function initializeWebsite() {
         currentRestaurantId
     );
 }
-const rewardPoints = Number(settings.loyaltyRewardPoints);
+
 /* START */
 
 if (document.readyState === "loading") {
