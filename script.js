@@ -23,6 +23,7 @@ let currentRestaurantSlug = STORE_SLUG;
 /* LOYALTY CHECKOUT STATE */
 
 let loyaltyVerifiedPin = null;
+let loyaltyVerifiedPhone = "";
 let loyaltyAvailablePoints = 0;
 let loyaltyPointsToRedeem = 0;
 let loyaltyDiscountAmount = 0;
