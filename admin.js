@@ -13,6 +13,7 @@ const PRODUCTS_KEY = "restaurantProducts";
 const SETTINGS_KEY = "restaurantSettings";
 const SLUG_KEY = "restaurantSlug";
 
+
 /* DEFAULT SETTINGS */
 
 const defaultSettings = {
@@ -32,9 +33,15 @@ const defaultSettings = {
     hours: "Every day: 10:00 - 23:00",
     currency: "MAD",
     currencyPosition: "after",
-   footerDescription: "Good food brings people together.",
-loyaltyEnabled: false
+    footerDescription: "Good food brings people together.",
+
+    deliveryEnabled: true,
+    dineInEnabled: false,
+    takeawayEnabled: false,
+
+    loyaltyEnabled: false
 };
+
 /* STATE */
 
 let products = [];
