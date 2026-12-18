@@ -2044,6 +2044,7 @@ async function loadCustomerLoyaltyPoints(phone, pin) {
         return null;
     }
 }
+
 function openCheckout() {
     if (getCartItems().length === 0) {
         showToast(getText("empty"));
@@ -2060,6 +2061,76 @@ function openCheckout() {
         total.textContent = formatPrice(getCartTotal());
     }
 
+    /* ORDER TYPE SETTINGS */
+
+    const orderTypeSelect = getElement("order-type");
+    const addressField = getElement("customer-address");
+    const checkoutForm = getElement("checkout-form");
+
+    const addressLabel = checkoutForm
+        ? checkoutForm.querySelector('label[for="customer-address"]')
+        : null;
+
+    const orderTypeContainer = orderTypeSelect
+        ? orderTypeSelect.closest(".checkout-order-type")
+        : null;
+
+    const availableOrderTypes = {
+        delivery: settings.deliveryEnabled === true,
+        dine_in: settings.dineInEnabled === true,
+        takeaway: settings.takeawayEnabled === true
+    };
+
+    if (orderTypeSelect) {
+        Array.from(orderTypeSelect.options).forEach(option => {
+            option.hidden = availableOrderTypes[option.value] !== true;
+            option.disabled = availableOrderTypes[option.value] !== true;
+        });
+
+        const firstAvailableType = Object.keys(availableOrderTypes)
+            .find(type => availableOrderTypes[type] === true);
+
+        if (!firstAvailableType) {
+            showToast("No order methods are currently available.");
+            return;
+        }
+
+        if (availableOrderTypes[orderTypeSelect.value] !== true) {
+            orderTypeSelect.value = firstAvailableType;
+        }
+
+        orderTypeSelect.onchange = updateAddressVisibility;
+
+        if (Object.values(availableOrderTypes).filter(Boolean).length <= 1) {
+            if (orderTypeContainer) {
+                orderTypeContainer.hidden = true;
+            }
+        } else if (orderTypeContainer) {
+            orderTypeContainer.hidden = false;
+        }
+    }
+
+    function updateAddressVisibility() {
+        const isDelivery = orderTypeSelect
+            ? orderTypeSelect.value === "delivery"
+            : true;
+
+        if (addressField) {
+            addressField.hidden = !isDelivery;
+            addressField.required = isDelivery;
+
+            if (!isDelivery) {
+                addressField.value = "";
+            }
+        }
+
+        if (addressLabel) {
+            addressLabel.hidden = !isDelivery;
+        }
+    }
+
+    updateAddressVisibility();
+
     /* LOYALTY VISIBILITY */
 
     const loyaltySection = getElement("checkout-loyalty-section");
@@ -2068,8 +2139,8 @@ function openCheckout() {
     const loyaltyPin = getElement("loyalty-pin");
 
     const loyaltyAvailable =
-       settings.loyaltyEnabled === true  &&
-        settings.loyaltyRewardsEnabled === true
+        settings.loyaltyEnabled === true &&
+        settings.loyaltyRewardsEnabled === true;
 
     if (loyaltySection) {
         loyaltySection.hidden = !loyaltyAvailable;
