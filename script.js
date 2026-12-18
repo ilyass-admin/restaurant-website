@@ -3180,7 +3180,105 @@ function setupEventListeners() {
             }
         }
     );
+   
+/* APPLY LOYALTY POINTS */
 
+    getElement("apply-loyalty-points-button")?.addEventListener(
+        "click",
+        () => {
+            const message = getElement("loyalty-message");
+            const pointsInput = getElement("loyalty-points-to-redeem");
+            const discountPreview = getElement("loyalty-discount-preview");
+
+            const phone = getElement("customer-phone")?.value.trim() || "";
+
+            if (
+                !loyaltyVerifiedPin ||
+                !loyaltyVerifiedPhone ||
+                phone !== loyaltyVerifiedPhone
+            ) {
+                if (message) {
+                    message.textContent = "Please verify your phone and PIN again.";
+                }
+                return;
+            }
+
+            const points = Number(pointsInput?.value);
+            const rewardPoints = Number(restaurantSettings.loyaltyRewardPoints);
+            const rewardDiscount = Number(restaurantSettings.loyaltyRewardDiscount);
+
+            if (
+                !Number.isInteger(points) ||
+                points <= 0 ||
+                points > loyaltyAvailablePoints
+            ) {
+                if (message) {
+                    message.textContent = "Enter a valid number of points.";
+                }
+                return;
+            }
+
+            if (
+                !Number.isFinite(rewardPoints) ||
+                !Number.isFinite(rewardDiscount) ||
+                rewardPoints <= 0 ||
+                rewardDiscount <= 0
+            ) {
+                if (message) {
+                    message.textContent = "Loyalty reward settings are invalid.";
+                }
+                return;
+            }
+
+            const discount = Number(
+                (points * rewardDiscount / rewardPoints).toFixed(2)
+            );
+
+            const orderTotal = getCartTotal();
+
+            if (discount <= 0 || discount >= orderTotal) {
+                if (message) {
+                    message.textContent =
+                        "The discount must be less than your order total.";
+                }
+                return;
+            }
+
+            loyaltyPointsToRedeem = points;
+            loyaltyDiscountAmount = discount;
+
+            if (discountPreview) {
+                discountPreview.textContent = formatPrice(discount);
+            }
+
+            if (message) {
+                message.textContent =
+                    "Discount calculated successfully. Complete your order to apply it.";
+            }
+        }
+    );
+
+    /* REMOVE LOYALTY DISCOUNT */
+
+    getElement("remove-loyalty-points-button")?.addEventListener(
+        "click",
+        () => {
+            loyaltyPointsToRedeem = 0;
+            loyaltyDiscountAmount = 0;
+
+            const pointsInput = getElement("loyalty-points-to-redeem");
+            const discountPreview = getElement("loyalty-discount-preview");
+            const message = getElement("loyalty-message");
+
+            if (pointsInput) pointsInput.value = "1";
+            if (discountPreview) {
+                discountPreview.textContent = formatPrice(0);
+            }
+            if (message) {
+                message.textContent = "Loyalty discount removed.";
+            }
+        }
+    );
     /* MOBILE NAV */
 
     getElement("menu-toggle")?.addEventListener(
