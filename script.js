@@ -27,6 +27,8 @@ const TABLE_QR_TOKEN = (
 let currentRestaurantId = null;
 let currentRestaurantSlug = STORE_SLUG;
 
+let currentTableName = "";
+let currentTableVerified = false;
 
 /* LOYALTY CHECKOUT STATE */
 
@@ -2045,6 +2047,7 @@ async function loadCustomerLoyaltyPoints(phone, pin) {
     }
 }
 
+
 function openCheckout() {
     if (getCartItems().length === 0) {
         showToast(getText("empty"));
@@ -2075,11 +2078,35 @@ function openCheckout() {
         ? orderTypeSelect.closest(".checkout-order-type")
         : null;
 
+    /* VERIFY TABLE QR STATE */
+
+    const tableOrdering = Boolean(TABLE_QR_TOKEN);
+
+    if (
+        tableOrdering &&
+        (!currentTableVerified || !currentTableName)
+    ) {
+        showToast("This table QR code has not been verified.");
+        return;
+    }
+
+    /* AVAILABLE ORDER TYPES */
+
     const availableOrderTypes = {
         delivery: settings.deliveryEnabled === true,
-        dine_in: settings.dineInEnabled === true,
+
+        dine_in:
+            settings.dineInEnabled === true &&
+            tableOrdering &&
+            currentTableVerified === true,
+
         takeaway: settings.takeawayEnabled === true
     };
+
+    if (tableOrdering && !availableOrderTypes.dine_in) {
+        showToast("Dine-in ordering is currently unavailable.");
+        return;
+    }
 
     if (orderTypeSelect) {
         Array.from(orderTypeSelect.options).forEach(option => {
@@ -2095,20 +2122,21 @@ function openCheckout() {
             return;
         }
 
-        if (availableOrderTypes[orderTypeSelect.value] !== true) {
+        if (tableOrdering) {
+            orderTypeSelect.value = "dine_in";
+        } else if (availableOrderTypes[orderTypeSelect.value] !== true) {
             orderTypeSelect.value = firstAvailableType;
         }
 
-        orderTypeSelect.onchange = updateAddressVisibility;
-
-        if (Object.values(availableOrderTypes).filter(Boolean).length <= 1) {
-            if (orderTypeContainer) {
-                orderTypeContainer.hidden = true;
-            }
-        } else if (orderTypeContainer) {
-            orderTypeContainer.hidden = false;
+        if (orderTypeContainer) {
+            orderTypeContainer.hidden = tableOrdering ||
+                Object.values(availableOrderTypes).filter(Boolean).length <= 1;
         }
+
+        orderTypeSelect.onchange = updateAddressVisibility;
     }
+
+    /* ADDRESS VISIBILITY */
 
     function updateAddressVisibility() {
         const isDelivery = orderTypeSelect
@@ -2171,7 +2199,6 @@ function openCheckout() {
 
     openModal("checkout-modal");
 }
-
 /* WHATSAPP MESSAGE */
 
 function createOrderMessage(
@@ -2183,9 +2210,9 @@ function createOrderMessage(
     orderType = "delivery",
     tableName = ""
 ) {
-    let message = `${getText("orderMessage")}\n\n`;
+    let message = ${getText("orderMessage")}\n\n;
 
-    message += `*${settings.name}*\n\n`;
+    message += *${settings.name}*\n\n;
 
     /* ORDER TYPE */
 
@@ -2195,10 +2222,10 @@ function createOrderMessage(
         takeaway: "Takeaway"
     };
 
-    message += `*Order Type:* ${typeLabels[orderType] || "Delivery"}\n`;
+    message += *Order Type:* ${typeLabels[orderType] || "Delivery"}\n;
 
     if (orderType === "dine_in" && tableName) {
-        message += `*Table:* ${tableName}\n`;
+        message += *Table:* ${tableName}\n;
     }
 
     message += "\n";
@@ -2208,9 +2235,9 @@ function createOrderMessage(
     orderItems.forEach((item, index) => {
         const subtotal = Number(item.price) * Number(item.quantity);
 
-        message += `${index + 1}. ${item.name}\n`;
-        message += `   ${getText("quantity")}: ${item.quantity}\n`;
-        message += `   ${formatPrice(subtotal)}\n\n`;
+        message += ${index + 1}. ${item.name}\n;
+        message +=    ${getText("quantity")}: ${item.quantity}\n;
+        message +=    ${formatPrice(subtotal)}\n\n;
     });
 
     /* TOTALS */
@@ -2220,32 +2247,30 @@ function createOrderMessage(
         Number(orderTotal) - Number(loyaltyDiscount)
     );
 
-    message += `*Subtotal: ${formatPrice(orderTotal)}*\n`;
+    message += *Subtotal: ${formatPrice(orderTotal)}*\n;
 
     if (loyaltyDiscount > 0 && loyaltyPoints > 0) {
-        message += `*Loyalty Points Used: ${loyaltyPoints}*\n`;
-        message += `*Loyalty Discount: -${formatPrice(loyaltyDiscount)}*\n`;
+        message += *Loyalty Points Used: ${loyaltyPoints}*\n;
+        message += *Loyalty Discount: -${formatPrice(loyaltyDiscount)}*\n;
     }
 
-    message += `*${getText("total")}: ${formatPrice(finalTotal)}*\n\n`;
+    message += *${getText("total")}: ${formatPrice(finalTotal)}*\n\n;
 
     /* CUSTOMER DETAILS */
 
-    message += `*${getText("full-name")}:* ${customer.name}\n`;
-    message += `*${getText("your-phone")}:* ${customer.phone}\n`;
+    message += *${getText("full-name")}:* ${customer.name}\n;
+    message += *${getText("your-phone")}:* ${customer.phone}\n;
 
     if (orderType === "delivery" && customer.address) {
-        message += `*${getText("delivery-address")}:* ${customer.address}\n`;
+        message += *${getText("delivery-address")}:* ${customer.address}\n;
     }
 
     if (customer.notes) {
-        message += `*${getText("order-notes")}:* ${customer.notes}\n`;
+        message += *${getText("order-notes")}:* ${customer.notes}\n;
     }
 
     return message;
 }
-
-
 /* QR CODE LIBRARY */
 
 function loadQRCodeLibrary() {
@@ -2961,6 +2986,7 @@ async function showReceiptPage(token) {
 
 
 /* SUBMIT ORDER */
+
 async function submitOrder(event) {
     event.preventDefault();
 
@@ -2981,6 +3007,52 @@ async function submitOrder(event) {
         return;
     }
 
+    /* GET ORDER TYPE */
+
+    const orderTypeSelect = getElement("order-type");
+
+    const orderType = orderTypeSelect
+        ? orderTypeSelect.value
+        : "";
+
+    const availableOrderTypes = {
+        delivery: settings.deliveryEnabled === true,
+
+        dine_in:
+            settings.dineInEnabled === true &&
+            Boolean(TABLE_QR_TOKEN) &&
+            currentTableVerified === true,
+
+        takeaway: settings.takeawayEnabled === true
+    };
+
+    if (
+        !Object.prototype.hasOwnProperty.call(
+            availableOrderTypes,
+            orderType
+        ) ||
+        availableOrderTypes[orderType] !== true
+    ) {
+        showToast("This order method is not available.");
+        return;
+    }
+
+    /* VERIFY TABLE */
+
+    if (
+        orderType === "dine_in" &&
+        (
+            !TABLE_QR_TOKEN ||
+            !currentTableVerified ||
+            !currentTableName
+        )
+    ) {
+        showToast("The table QR code is invalid or not verified.");
+        return;
+    }
+
+    /* GET CUSTOMER INFORMATION */
+
     const customer = {
         name: getElement("customer-name")?.value.trim() || "",
         phone: getElement("customer-phone")?.value.trim() || "",
@@ -2988,10 +3060,19 @@ async function submitOrder(event) {
         notes: getElement("order-notes")?.value.trim() || ""
     };
 
-    if (!customer.name || !customer.phone || !customer.address) {
+    if (
+        !customer.name ||
+        !customer.phone ||
+        (
+            orderType === "delivery" &&
+            !customer.address
+        )
+    ) {
         showToast(getText("required"));
         return;
     }
+
+    /* VERIFY WHATSAPP */
 
     const whatsappNumber = String(settings.whatsapp || "")
         .replace(/\D/g, "");
@@ -3025,6 +3106,8 @@ async function submitOrder(event) {
             return;
         }
     }
+
+    /* OPEN WHATSAPP WINDOW */
 
     const whatsappWindow = window.open("about:blank", "_blank");
 
@@ -3120,20 +3203,35 @@ async function submitOrder(event) {
                     p_restaurant_id: currentRestaurantId,
                     p_customer_name: customer.name,
                     p_customer_phone: customer.phone,
-                    p_customer_address: customer.address,
+
+                    p_customer_address:
+                        orderType === "delivery"
+                            ? customer.address
+                            : null,
+
                     p_notes: customer.notes,
                     p_items: orderItemsForDatabase,
+
                     p_points_to_redeem: redeemingPoints
                         ? loyaltyPointsToRedeem
                         : 0,
+
                     p_pin: redeemingPoints
                         ? loyaltyVerifiedPin
-                        : null
+                        : null,
+
+                    p_order_type: orderType,
+
+                    p_table_qr_token:
+                        orderType === "dine_in"
+                            ? TABLE_QR_TOKEN
+                            : null
                 }
             );
 
         if (orderError) {
             console.error("Order creation error:", orderError);
+
             throw new Error(
                 "Could not create your order. Please try again."
             );
@@ -3143,15 +3241,31 @@ async function submitOrder(event) {
             const reason = orderData?.reason;
 
             if (reason === "insufficient_points") {
-                throw new Error("You do not have enough loyalty points.");
+                throw new Error(
+                    "You do not have enough loyalty points."
+                );
             }
 
             if (reason === "invalid_discount") {
-                throw new Error("The loyalty discount is invalid.");
+                throw new Error(
+                    "The loyalty discount is invalid."
+                );
+            }
+
+            if (reason === "invalid_table") {
+                throw new Error(
+                    "The table QR code is invalid."
+                );
+            }
+
+            if (reason === "order_type_disabled") {
+                throw new Error(
+                    "This order method is currently disabled."
+                );
             }
 
             throw new Error(
-                "Order was not created. Please check your loyalty PIN and try again."
+                "Order was not created. Please check your details and loyalty PIN."
             );
         }
 
@@ -3187,7 +3301,9 @@ async function submitOrder(event) {
             verifiedItems,
             orderTotal,
             appliedDiscount,
-            appliedPoints
+            appliedPoints,
+            orderType,
+            orderType === "dine_in" ? currentTableName : ""
         );
 
         const completeMessage =
@@ -3229,6 +3345,10 @@ async function submitOrder(event) {
 
         console.log("Order saved successfully:", {
             orderId,
+            orderType,
+            tableName: orderType === "dine_in"
+                ? currentTableName
+                : null,
             orderTotal,
             appliedDiscount,
             appliedPoints,
@@ -3254,6 +3374,7 @@ async function submitOrder(event) {
         showToast(error.message || "Could not save your order.");
     }
 }
+
 
 /* MOBILE NAVIGATION */
 
@@ -3682,15 +3803,60 @@ function showRestaurantError() {
 
 async function initializeWebsite() {
 
-    /* LOAD RESTAURANT FIRST */
+   /* LOAD RESTAURANT FIRST */
 
-    const restaurantLoaded = await loadRestaurantFromSupabase();
+const restaurantLoaded = await loadRestaurantFromSupabase();
 
-    if (!restaurantLoaded) {
-        showRestaurantError();
+if (!restaurantLoaded) {
+    showRestaurantError();
+    return;
+}
+
+/* VERIFY TABLE QR */
+
+if (TABLE_QR_TOKEN) {
+    try {
+        const { data: tableData, error: tableError } =
+            await supabaseClient.rpc(
+                "get_public_restaurant_table",
+                {
+                    p_restaurant_slug: currentRestaurantSlug,
+                    p_qr_token: TABLE_QR_TOKEN
+                }
+            );
+
+        if (tableError) {
+            throw tableError;
+        }
+
+        if (!tableData || tableData.success !== true) {
+            currentTableName = "";
+            currentTableVerified = false;
+
+            showToast("This table QR code is invalid or inactive.");
+            return;
+        }
+
+        currentTableName = String(tableData.table_name || "");
+        currentTableVerified = Boolean(currentTableName);
+
+        if (!currentTableVerified) {
+            showToast("Could not verify this table.");
+            return;
+        }
+
+        console.log("TABLE QR VERIFIED:", currentTableName);
+
+    } catch (error) {
+        console.error("Table QR verification error:", error);
+
+        currentTableName = "";
+        currentTableVerified = false;
+
+        showToast("Could not verify the table QR code.");
         return;
     }
-
+}
     /* RECEIPT MODE */
 
     if (RECEIPT_TOKEN) {
