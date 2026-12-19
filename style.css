@@ -1739,3 +1739,19 @@ select:focus-visible {
         display: none !important;
     }
 }
+/* TABLE ORDER INFORMATION */
+
+.table-order-info {
+    padding: 14px 16px;
+    margin: 12px 0 20px;
+    background: #f5f0e7;
+    border: 1px solid #d8c8ad;
+    border-radius: 8px;
+    color: #59452f;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.table-order-info[hidden] {
+    display: none !important;
+}
