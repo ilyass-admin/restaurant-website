@@ -2147,7 +2147,26 @@ function openCheckout() {
     }
 
     updateAddressVisibility();
+   
+/* TABLE ORDER INFORMATION */
 
+const tableOrderInfo = getElement("table-order-info");
+const tableOrderInfoText = getElement("table-order-info-text");
+
+if (
+    tableOrderInfo &&
+    tableOrderInfoText &&
+    tableOrdering &&
+    currentTableVerified &&
+    currentTableName
+) {
+    tableOrderInfoText.textContent =
+        `Dine-in · ${currentTableName}`;
+
+    tableOrderInfo.hidden = false;
+} else if (tableOrderInfo) {
+    tableOrderInfo.hidden = true;
+}
     /* LOYALTY VISIBILITY */
 
     const loyaltySection = getElement("checkout-loyalty-section");
